@@ -1,48 +1,60 @@
 const mongoose = require('mongoose');
 
-// Một lần dự báo (dùng cho cả kết quả hiện tại và lịch sử)
+// Một yếu tố ảnh hưởng tới nguy cơ (Flask trả về dạng có cấu trúc -> frontend tự viết câu VI/EN)
+const factorSchema = new mongoose.Schema({
+    field: { type: String },        // Age | Contract_period | Month_to_end_contract | Lifetime | Avg_additional_charges_total | frequency_trend
+    state: { type: String },        // low | high | down | up | stable_low | stable_high
+    value: { type: Number },        // giá trị của hội viên (đơn vị mô hình)
+    mean: { type: Number },         // trung bình thị trường (đơn vị mô hình)
+    total: { type: Number },        // chỉ frequency_trend: tần suất trung bình từ khi đăng ký
+    impact: { type: Number },
+}, { _id: false });
+
+// Một lần đánh giá (dùng cho cả kết quả hiện tại và lịch sử)
 const predictionSchema = new mongoose.Schema({
     probability_percent: { type: Number, default: 0 },
     risk_level: {
         type: String,
-        enum: ['Thấp', 'Trung bình', 'Cao', 'Chưa dự báo'],
+        enum: ['Thấp', 'Trung bình', 'Cao', 'Chưa dự báo'],   // khóa ổn định; giao diện hiển thị Ổn định / Cần lưu ý / Nguy cơ cao
         default: 'Chưa dự báo'
     },
-    model_used: { type: String, default: 'Chưa xác định' },   // "Logistic Regression" (bản cũ có thể là "Random Forest")
-    model_type: { type: String },                             // "logistic"
-    region: { type: String, enum: ['vn', 'global'] },         // mô hình thị trường đã dùng
-    model_version: { type: String },                          // thời điểm huấn luyện mô hình
-    reasons: [{ type: String }],                              // tối đa 3 lý do chính làm tăng rủi ro
-    warnings: [{ type: String }],                             // cảnh báo ngoài vùng dữ liệu huấn luyện
+    model_used: { type: String, default: 'Chưa xác định' },   // chỉ lưu nội bộ, không hiển thị
+    model_type: { type: String },
+    region: { type: String, enum: ['vn', 'global'] },
+    model_version: { type: String },
+    reasons: [{ type: String }],                              // câu tiếng Việt (bản cũ), giữ để tương thích
+    warnings: [{ type: String }],
+    factors: { type: [factorSchema], default: undefined },     // yếu tố làm TĂNG nguy cơ (tối đa 3)
+    protective: { type: [factorSchema], default: undefined },  // yếu tố làm GIẢM nguy cơ (tối đa 3)
+    flags: { type: [{ field: String, code: String, _id: false }], default: undefined }, // số liệu bất thường
     last_predicted_at: { type: Date }
 }, { _id: false });
 
+// Trạng thái chăm sóc (Priority Outreach)
+const OUTREACH_STATUSES = ['none', 'contacted', 'scheduled', 'renewed', 'no_response'];
+const outreachEntrySchema = new mongoose.Schema({
+    status: { type: String, enum: OUTREACH_STATUSES },
+    note: { type: String, maxlength: 1000 },
+    by: { type: String },
+    at: { type: Date, default: Date.now },
+}, { _id: false });
+
 const customerSchema = new mongoose.Schema({
-    // --- TÀI KHOẢN ĐĂNG NHẬP CHO KHÁCH HÀNG ---
-    username: { type: String, unique: true, sparse: true },
-    password: { type: String },
     status: {
         type: String,
-        enum: ['Chờ duyệt', 'Đang hoạt động', 'Hết hạn'],
-        default: 'Chờ duyệt'
+        enum: ['Đang hoạt động', 'Hết hạn'],
+        default: 'Đang hoạt động'
     },
-    expectedStartDate: { type: Date },
 
-    // --- THÔNG TIN ĐỊNH DANH CƠ BẢN ---
+    // --- THÔNG TIN ĐỊNH DANH ---
     fullName: { type: String, required: true },
     actualPhoneNumber: { type: String },
 
     // --- THỊ TRƯỜNG (quyết định dùng vn_model.pkl hay global_model.pkl) ---
     region: { type: String, enum: ['vn', 'global'], default: 'vn' },
 
-    // --- 13 THUỘC TÍNH PHỤC VỤ MACHINE LEARNING ---
-    gender: { type: Number, enum: [0, 1], default: 1 },
-    Near_Location: { type: Number, enum: [0, 1], default: 1 },
-    Partner: { type: Number, enum: [0, 1], default: 0 },
-    Promo_friends: { type: Number, enum: [0, 1], default: 0 },
-    Phone: { type: Number, enum: [0, 1], default: 1 },
+    // --- 7 CHỈ SỐ ĐẦU VÀO ---
     Contract_period: { type: Number, required: true },
-    Group_visits: { type: Number, enum: [0, 1], default: 0 },
     Age: { type: Number, required: true },
     Avg_additional_charges_total: { type: Number, default: 0 },   // vn: nghìn VNĐ/tháng | global: USD
     Month_to_end_contract: { type: Number, default: 0 },
@@ -50,20 +62,21 @@ const customerSchema = new mongoose.Schema({
     Avg_class_frequency_total: { type: Number, default: 0 },
     Avg_class_frequency_current_month: { type: Number, default: 0 },
 
-    // --- KẾT QUẢ DỰ BÁO GẦN NHẤT (giữ tên trường cũ để frontend không phải sửa) ---
+    // --- KẾT QUẢ ĐÁNH GIÁ GẦN NHẤT + LỊCH SỬ (tối đa 50 lần) ---
     prediction: { type: predictionSchema, default: () => ({}) },
-
-    // --- LỊCH SỬ DỰ BÁO (tối đa 50 lần gần nhất) — dùng cho phase email & theo dõi can thiệp ---
     predictionHistory: { type: [predictionSchema], default: [] },
 
-    actual_churn: { type: Number, enum: [0, 1], default: 0 },
-    admin_message: { type: String }
-}, { timestamps: true });
+    // --- CHĂM SÓC ---
+    outreach: {
+        status: { type: String, enum: OUTREACH_STATUSES, default: 'none' },
+        updatedAt: { type: Date },
+        updatedBy: { type: String },
+    },
+    outreachLog: { type: [outreachEntrySchema], default: [] },   // tối đa 100 dòng gần nhất
+}, { timestamps: true, strict: true });
 
-// --- CHỈ MỤC (INDEX) — giống mục lục sách: MongoDB tìm thẳng tới đúng nhóm, không phải lật từng hồ sơ ---
-// Danh sách / Chấm điểm ngay / Cần chăm sóc / Ưu đãi đều lọc theo thị trường + trạng thái (+ mức rủi ro)
 customerSchema.index({ region: 1, status: 1, 'prediction.risk_level': 1 });
-// Chuông "Khách chờ duyệt" chỉ đếm theo trạng thái
 customerSchema.index({ status: 1 });
 
 module.exports = mongoose.model('Customer', customerSchema);
+module.exports.OUTREACH_STATUSES = OUTREACH_STATUSES;

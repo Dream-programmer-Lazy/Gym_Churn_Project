@@ -1,37 +1,38 @@
 const mongoose = require('mongoose');
 
 /**
- * NHẬT KÝ GỬI ƯU ĐÃI GIA HẠN (mục 5.5)
- * Mỗi lần gửi cho 1 hội viên = 1 document. Đây cũng là dữ liệu đầu vào cho giai đoạn 6 (đo hiệu quả) sau này.
- * Kênh gửi hiện tại: cổng hội viên (ghi vào Customer.admin_message). Chưa gửi email thật (chế độ demo).
+ * NHẬT KÝ ƯU ĐÃI GIỮ CHÂN
+ * Mỗi mã cấp cho 1 hội viên = 1 document.
+ * Phòng tập tự gửi mã cho hội viên (sao chép nội dung gửi Zalo/SMS hoặc áp dụng tại quầy) -> channel 'manual'.
+ * kind: 'batch' = Admin tạo theo đợt có ngân sách; 'single' = nhân viên tạo cho 1 hội viên trong hạn mức tháng.
  */
 const offerSchema = new mongoose.Schema({
     customer: { type: mongoose.Schema.Types.ObjectId, ref: 'Customer', required: true, index: true },
     region: { type: String, enum: ['vn', 'global'], required: true },
-    fullName: { type: String },                  // chụp lại tên lúc gửi (hội viên bị xóa sau này vẫn đọc được nhật ký)
+    fullName: { type: String },
 
-    // Tình trạng rủi ro LÚC GỬI
-    risk_level: { type: String },                // 'Cao'
+    // Tình trạng nguy cơ LÚC TẠO
+    risk_level: { type: String },
     probability_percent: { type: Number },
 
     // Nội dung ưu đãi
-    Contract_period: { type: Number },           // gói được gia hạn (tháng)
+    Contract_period: { type: Number },
     currency: { type: String, enum: ['VND', 'USD'] },
-    plan_price: { type: Number },                // giá gói tham khảo (VND: đồng, USD: đô)
-    discount_percent: { type: Number },          // 5 | 10 | 15
+    plan_price: { type: Number },
+    discount_percent: { type: Number },
     discount_amount: { type: Number },           // = chi phí ưu đãi của phòng tập
     final_price: { type: Number },
     code: { type: String, required: true, unique: true },
     valid_days: { type: Number },
     expires_at: { type: Date },
 
-    // Gửi
-    channel: { type: String, default: 'portal' },   // 'portal' = cổng hội viên (chế độ demo, chưa có email)
+    kind: { type: String, enum: ['batch', 'single'], default: 'batch' },
+    channel: { type: String, default: 'manual' },   // bản cũ: 'portal'
     status: { type: String, enum: ['sent', 'failed'], default: 'sent' },
     error: { type: String },
-    message: { type: String },                   // nội dung hiện cho hội viên
-    batch_id: { type: String, index: true },     // mã đợt gửi (1 lần bấm "Gửi" = 1 đợt)
-    sent_by: { type: String },                   // tên người duyệt gửi
-}, { timestamps: true });                        // createdAt = ngày gửi
+    message: { type: String },                   // nội dung để nhân viên sao chép gửi hội viên
+    batch_id: { type: String, index: true },
+    sent_by: { type: String },
+}, { timestamps: true });
 
 module.exports = mongoose.model('Offer', offerSchema);

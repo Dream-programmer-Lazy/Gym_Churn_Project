@@ -1,0 +1,152 @@
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import { Search, TrendingUp } from 'lucide-react';
+import { api, errorText } from '../lib/api';
+import { useAuth } from '../lib/auth';
+import { usePrefs } from '../lib/prefs';
+import { useApi } from '../lib/useApi';
+import { levelOf, mainReasonText, OUTREACH, scoreOf } from '../lib/risk';
+import { fmtNum } from '../lib/format';
+import {
+  Card, EmptyState, ErrorState, Input, OutreachSelect, PageHeader, Pagination, RiskBadge, RiskScore, Segmented, Select,
+  TableSkeleton, Tag,
+} from '../ui';
+import RecalcMarketButton from './RecalcMarketButton';
+
+const PAGE_SIZE = 25;
+const normalize = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
+
+export default function Outreach() {
+  const { t, lang, market } = usePrefs();
+  const { isAdmin } = useAuth();
+  const navigate = useNavigate();
+  const care = useApi('/customers/care', { region: market, levels: 'Cao,Trung bình', limit: 500 }, market);
+  const [level, setLevel] = useState('all');
+  const [status, setStatus] = useState('all');
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [saving, setSaving] = useState(null);
+
+  const items = useMemo(() => care.data?.items || [], [care.data]);
+  const counts = useMemo(() => ({
+    all: items.length,
+    high: items.filter((x) => x.risk_level === 'Cao').length,
+    watch: items.filter((x) => x.risk_level === 'Trung bình').length,
+  }), [items]);
+
+  const filtered = useMemo(() => {
+    const q = normalize(query.trim());
+    return items.filter((x) => (level === 'all' || levelOf(x.risk_level) === level)
+      && (status === 'all' || (x.outreach?.status || 'none') === status)
+      && (!q || normalize(x.fullName).includes(q) || String(x.actualPhoneNumber || '').replace(/\s/g, '').includes(q.replace(/\s/g, ''))));
+  }, [items, level, status, query]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const current = Math.min(page, pageCount);
+  const rows = filtered.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+  const resetPage = (fn) => (v) => { fn(v); setPage(1); };
+
+  const changeStatus = async (item, next) => {
+    setSaving(item._id);
+    try {
+      await api.patch(`/customers/${item._id}/outreach`, { status: next });
+      care.setData((d) => ({ ...d, items: d.items.map((x) => (x._id === item._id ? { ...x, outreach: { ...x.outreach, status: next } } : x)) }));
+      toast.success(t('outreachPage.statusSaved', { name: item.fullName }));
+    } catch (err) {
+      if (!err.sessionExpired) toast.error(errorText(err, t));
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const contract = (x) => {
+    const left = Number(x.Month_to_end_contract);
+    return left < 1 ? t('outreachPage.contractEnds') : t('outreachPage.contractLeft', { n: fmtNum(left, lang, 0) });
+  };
+
+  return (
+    <div className="stack">
+      <PageHeader title={t('nav.outreach')} description={t('outreachPage.lead')}
+        actions={isAdmin && <RecalcMarketButton onDone={care.reload} />} />
+
+      {care.data?.newlyHighCount > 0 && (
+        <div className="notice notice-high"><TrendingUp size={15} aria-hidden />{t('outreachPage.newlyHigh', { n: care.data.newlyHighCount })}</div>
+      )}
+
+      <Card padded={false}>
+        <div className="table-toolbar">
+          <Segmented size="sm" label={t('level.title')} value={level} onChange={resetPage(setLevel)} options={[
+            { value: 'all', label: t('common.all'), count: counts.all },
+            { value: 'high', label: t('level.high'), count: counts.high },
+            { value: 'watch', label: t('level.watch'), count: counts.watch },
+          ]} />
+          <Select className="select-sm" value={status} onChange={(e) => resetPage(setStatus)(e.target.value)} aria-label={t('outreach.label')}>
+            <option value="all">{t('outreach.allStatuses')}</option>
+            {OUTREACH.map((s) => <option key={s} value={s}>{t(`outreach.${s}`)}</option>)}
+          </Select>
+          <span className="spacer" />
+          <label className="search-input">
+            <Search size={14} aria-hidden />
+            <span className="sr-only">{t('common.search')}</span>
+            <Input type="search" placeholder={t('common.search')} value={query} onChange={(e) => resetPage(setQuery)(e.target.value)} />
+          </label>
+        </div>
+
+        {care.error && !care.data && <div className="card-body"><ErrorState message={care.error} onRetry={care.reload} /></div>}
+        {!care.data && !care.error && <TableSkeleton cols={5} />}
+        {care.data && filtered.length === 0 && <EmptyState title={t('outreachPage.emptyTitle')} text={t('outreachPage.emptyText')} />}
+
+        {rows.length > 0 && (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>{t('outreachPage.colMember')}</th>
+                  <th>{t('outreachPage.colRisk')}</th>
+                  <th>{t('outreachPage.colReason')}</th>
+                  <th>{t('outreachPage.colContract')}</th>
+                  <th>{t('outreachPage.colStatus')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((x) => {
+                  const lv = levelOf(x.risk_level);
+                  const reason = mainReasonText({ factor: x.topFactor, legacy: x.mainReason }, market, t, lang);
+                  return (
+                    <tr key={x._id} className="is-link" onClick={() => navigate(`/app/members/${x._id}`)}>
+                      <td>
+                        <div className="row" style={{ gap: 8 }}>
+                          <a href={`/app/members/${x._id}`} className="cell-name" onClick={(e) => { e.preventDefault(); }}>{x.fullName}</a>
+                          {x.newlyHigh && <Tag tone="high"><TrendingUp size={11} aria-hidden />{t('outreachPage.newBadge')}</Tag>}
+                        </div>
+                        <div className="cell-sub num">{x.actualPhoneNumber || t('common.noPhone')}</div>
+                      </td>
+                      <td><div className="row" style={{ gap: 10, flexWrap: 'nowrap' }}><RiskBadge level={lv} size="sm" /><RiskScore score={scoreOf(x.probability_percent)} level={lv} /></div></td>
+                      <td className="cell-reason" title={reason}>{reason || <span className="subtle">–</span>}</td>
+                      <td>
+                        <div className="num">{contract(x)}</div>
+                        <div className="cell-sub">{t('outreachPage.plan', { n: x.Contract_period })}</div>
+                      </td>
+                      <td onClick={(e) => e.stopPropagation()}>
+                        <OutreachSelect value={x.outreach?.status} disabled={saving === x._id}
+                          onChange={(v) => changeStatus(x, v)} label={`${t('outreach.label')}: ${x.fullName}`} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {filtered.length > 0 && (
+          <div className="table-foot">
+            <span className="num">{t('common.rows', { n: filtered.length })}</span>
+            <Pagination page={current} pageCount={pageCount} onChange={setPage} />
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}

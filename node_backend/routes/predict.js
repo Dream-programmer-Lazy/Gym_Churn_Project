@@ -1,12 +1,11 @@
 /**
- * ROUTE CÔNG KHAI CHO LANDING PAGE — CHẾ ĐỘ DÙNG THỬ (KHÔNG LƯU DỮ LIỆU)
+ * ĐÁNH GIÁ NHANH, KHÔNG LƯU DỮ LIỆU — chỉ Admin/Staff (server.js chặn người chưa đăng nhập)
  * ---------------------------------------------------------------------
  * GET  /api/predict/model-info?region=vn&lang=vi -> khoảng giá trị, gói tập, đơn vị tiền (dựng form)
  * POST /api/predict                              -> dự báo 1 hội viên  (body: region, lang, 7 cột)
  * POST /api/predict/csv                          -> dự báo cả file CSV (form-data: file, region, lang)
  *
  * Chỉ còn 1 mô hình (Logistic Regression cân bằng, 7 cột). CSV chỉ bắt buộc 7 cột, cột thừa bỏ qua.
- * Không cần đăng nhập. Muốn LƯU vào hệ thống thì frontend gọi /api/customers (cần token Admin/Staff).
  */
 const express = require('express');
 const router = express.Router();

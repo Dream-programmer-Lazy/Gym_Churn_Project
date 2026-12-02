@@ -2,12 +2,11 @@
  * XÁC THỰC & PHÂN QUYỀN (JWT)
  * ---------------------------
  * - JWT_SECRET    : đọc từ file .env (không viết cứng trong code nữa)
- * - signToken     : tạo token khi đăng nhập (dùng chung cho Admin/Staff và hội viên)
+ * - signToken     : tạo token khi đăng nhập (Admin/Staff)
  * - verifyToken   : kiểm tra token hợp lệ -> gắn req.user = { id, role, fullName }
  * - requireRole   : chỉ cho phép một số vai trò đi tiếp
  * - requireStaff  : chỉ Admin hoặc Staff (trang quản trị)
  * - requireAdmin  : chỉ Admin
- * - requireCustomer : chỉ hội viên (cổng hội viên)
  *
  * Giữ tương thích code cũ: `const verifyToken = require('../middleware/auth')` vẫn dùng được.
  */
@@ -42,7 +41,8 @@ const verifyToken = (req, res, next) => {
         req.user = jwt.verify(token, JWT_SECRET); // { id, role, fullName, iat, exp }
         return next();
     } catch (err) {
-        return res.status(403).json({ error: 'Token không hợp lệ hoặc đã hết hạn!' });
+        // 401 = phiên hết hạn (frontend đăng xuất); 403 chỉ dùng cho "không có quyền"
+        return res.status(401).json({ error: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' });
     }
 };
 
@@ -56,7 +56,6 @@ const requireRole = (roles) => (req, res, next) => {
 
 const requireStaff = requireRole(STAFF_ROLES);
 const requireAdmin = requireRole(['Admin']);
-const requireCustomer = requireRole(['Customer']);
 
 module.exports = verifyToken;
 module.exports.verifyToken = verifyToken;
@@ -64,5 +63,4 @@ module.exports.signToken = signToken;
 module.exports.requireRole = requireRole;
 module.exports.requireStaff = requireStaff;
 module.exports.requireAdmin = requireAdmin;
-module.exports.requireCustomer = requireCustomer;
 module.exports.STAFF_ROLES = STAFF_ROLES;

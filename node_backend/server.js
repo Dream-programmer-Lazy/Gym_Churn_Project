@@ -6,11 +6,11 @@ const cors = require('cors');
 const mongoose = require('mongoose');
 
 const { verifyToken, requireStaff } = require('./middleware/auth');
-const authRoutes = require('./routes/auth');           // Admin/Staff: đăng nhập
-const clientAuthRoutes = require('./routes/clientAuth'); // Hội viên: đăng ký, đăng nhập, hồ sơ của tôi
-const customerRoutes = require('./routes/customer');   // Quản lý hội viên (chỉ Admin/Staff)
-const predictRoutes = require('./routes/predict');     // Landing Page: dự báo dùng thử, không lưu
-const offerRoutes = require('./routes/offers');        // Ưu đãi gia hạn: duyệt gửi + nhật ký (chỉ Admin/Staff)
+const authRoutes = require('./routes/auth');           // Đăng nhập + tài khoản Admin/Staff
+const customerRoutes = require('./routes/customer');   // Hội viên, đánh giá nguy cơ, chăm sóc
+const predictRoutes = require('./routes/predict');     // Đánh giá nhanh không lưu (cần đăng nhập)
+const offerRoutes = require('./routes/offers');        // Ưu đãi giữ chân
+const settingRoutes = require('./routes/settings');    // Cài đặt theo thị trường
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;
@@ -42,13 +42,12 @@ app.get('/api/health', (req, res) => {
 });
 
 // Gắn các API vào hệ thống
+// Phần mềm nội bộ: mọi API (trừ đăng nhập) yêu cầu tài khoản Admin hoặc Staff
 app.use('/api/auth', authRoutes);
-app.use('/api/client', clientAuthRoutes);
-// /api/customers: phải đăng nhập VÀ là Admin/Staff (hội viên bị chặn, chỉ dùng /api/client/me)
 app.use('/api/customers', verifyToken, requireStaff, customerRoutes);
-app.use('/api/predict', predictRoutes);
-// /api/offers: phải đăng nhập VÀ là Admin/Staff
+app.use('/api/predict', verifyToken, requireStaff, predictRoutes);
 app.use('/api/offers', verifyToken, requireStaff, offerRoutes);
+app.use('/api/settings', verifyToken, requireStaff, settingRoutes);
 
 app.listen(PORT, () => {
     console.log(`🚀 Server Node.js đang chạy tại http://localhost:${PORT}`);

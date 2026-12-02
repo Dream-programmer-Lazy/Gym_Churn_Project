@@ -82,9 +82,9 @@ const callFlask = async (method, path, data, params) => {
     } catch (err) {
         if (err.response) {
             const body = err.response.data || {};
-            throw new AiError(err.response.status, body.error || 'AI server trả về lỗi.', body.errors);
+            throw new AiError(err.response.status, body.error || 'Dịch vụ đánh giá trả về lỗi.', body.errors);
         }
-        throw new AiError(503, 'Không kết nối được AI server (Flask, cổng 5000). Hãy kiểm tra app.py đã chạy chưa.');
+        throw new AiError(503, 'Dịch vụ đánh giá tạm thời không phản hồi. Vui lòng thử lại sau ít phút.');
     }
 };
 
@@ -103,6 +103,16 @@ const predictBatch = async (featureRows, region, lang, chunkSize = 1000) => {
     return results;
 };
 
+/** Yếu tố có cấu trúc (frontend tự diễn giải thành câu nghiệp vụ VI/EN). */
+const toFactor = (r) => ({
+    field: r.field,
+    state: r.state,
+    value: r.value,
+    mean: r.mean,
+    total: r.values ? r.values.Avg_class_frequency_total : undefined,
+    impact: r.impact,
+});
+
 /** Dữ liệu lưu vào Mongo: giữ 3 trường cũ + thông tin thêm (thị trường, lý do, cảnh báo). */
 const toPredictionDoc = (result) => ({
     probability_percent: result.probability_percent,
@@ -113,6 +123,9 @@ const toPredictionDoc = (result) => ({
     model_version: result.model_version,
     reasons: (result.reasons || []).map((r) => r.text),
     warnings: (result.warnings || []).map((w) => w.message),
+    factors: (result.reasons || []).map(toFactor),
+    protective: (result.protective_factors || []).map(toFactor),
+    flags: (result.warnings || []).map((w) => ({ field: w.field, code: w.code })),
     last_predicted_at: new Date(),
 });
 
@@ -142,6 +155,36 @@ const splitCsvLine = (line, delimiter) => {
     return cells;
 };
 
+/**
+ * Tiêu đề cột dễ đọc trong file CSV (file mẫu tải từ trang Nhập dữ liệu) -> tên trường trong hệ thống.
+ * So khớp không phân biệt hoa/thường, dấu tiếng Việt, khoảng trắng và ký hiệu. Tên trường gốc vẫn được chấp nhận.
+ */
+const headerKey = (h) => String(h).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd')
+    .toLowerCase().replace(/[^a-z0-9]/g, '');
+const HEADER_ALIASES = Object.fromEntries(Object.entries({
+    fullName: ['Họ tên', 'Họ và tên', 'Full name', 'Name'],
+    actualPhoneNumber: ['Số điện thoại', 'Điện thoại', 'Phone', 'Phone number'],
+    Age: ['Tuổi', 'Age'],
+    Contract_period: ['Gói tập (tháng)', 'Gói tập', 'Plan (months)', 'Plan length'],
+    Month_to_end_contract: ['Số tháng còn lại', 'Còn lại (tháng)', 'Months left', 'Months left on contract'],
+    Lifetime: ['Số tháng là hội viên', 'Thời gian là hội viên (tháng)', 'Member for (months)', 'Months as member'],
+    Avg_class_frequency_total: ['Buổi/tuần trung bình', 'Số buổi/tuần trung bình', 'Average visits per week'],
+    Avg_class_frequency_current_month: ['Buổi/tuần tháng này', 'Số buổi/tuần tháng này', 'Visits per week this month'],
+    Avg_additional_charges_total: ['Chi tiêu thêm/tháng (nghìn đồng)', 'Chi tiêu thêm mỗi tháng (nghìn đồng)',
+        'Add-on spend per month (USD)', 'Add-on spend per month'],
+}).flatMap(([field, names]) => names.map((n) => [headerKey(n), field])));
+
+/** Nhãn dễ đọc của 7 cột (dùng trong thông báo lỗi thiếu cột) */
+const FEATURE_LABELS = {
+    Age: 'Tuổi',
+    Contract_period: 'Gói tập (tháng)',
+    Month_to_end_contract: 'Số tháng còn lại',
+    Lifetime: 'Số tháng là hội viên',
+    Avg_class_frequency_total: 'Buổi/tuần trung bình',
+    Avg_class_frequency_current_month: 'Buổi/tuần tháng này',
+    Avg_additional_charges_total: 'Chi tiêu thêm/tháng',
+};
+
 // Ký tự BOM do Excel thêm ở đầu file CSV UTF-8. Viết bằng mã số, KHÔNG dán ký tự vô hình vào code.
 const BOM = String.fromCharCode(0xfeff);
 
@@ -158,7 +201,9 @@ const parseCsv = (buffer) => {
     if (headerIndex === -1) throw new AiError(400, 'File CSV trống.');
 
     const delimiter = detectDelimiter(lines[headerIndex]);
-    const headers = splitCsvLine(lines[headerIndex], delimiter).map((h) => h.replace(/^"|"$/g, '').trim());
+    const headers = splitCsvLine(lines[headerIndex], delimiter)
+        .map((h) => h.replace(/^"|"$/g, '').trim())
+        .map((h) => HEADER_ALIASES[headerKey(h)] || h);
     const missingColumns = FEATURES.filter((f) => !headers.includes(f));
 
     const rows = [];
@@ -184,5 +229,5 @@ const sendError = (res, err, fallbackMessage) => {
 module.exports = {
     FEATURES, REGIONS, DEFAULT_REGION, PLANS, MODEL_TYPE, AiError,
     normalizeRegion, normalizeLang, pickFeatures, toNumberOrUndefined,
-    callFlask, predictOne, predictBatch, toPredictionDoc, parseCsv, sendError,
+    callFlask, predictOne, predictBatch, toPredictionDoc, parseCsv, sendError, FEATURE_LABELS,
 };

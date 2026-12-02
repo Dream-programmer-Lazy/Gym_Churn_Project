@@ -1,41 +1,33 @@
 /**
- * QUẢN LÝ HỘI VIÊN (CHỈ ADMIN / STAFF — server.js đã chặn hội viên)
- * ----------------------------------------------------------------
- * GET    /api/customers/metrics?region=vn  -> chỉ số mô hình (tab Metrics)
- * POST   /api/customers                    -> thêm hội viên + dự báo
- * GET    /api/customers?region=vn          -> danh sách 1 thị trường, chỉ các trường màn hình cần (nhẹ)
- *                                             (không gửi region -> cả 2 thị trường, như cũ)
- * GET    /api/customers/pending            -> chuông "Khách chờ duyệt": chỉ người chờ duyệt, vài trường
- * GET    /api/customers/summary            -> trang Tổng quan: MongoDB đếm sẵn theo thị trường + mức rủi ro
- * DELETE /api/customers/:id                -> xóa
- * PUT    /api/customers/:id                -> sửa + dự báo lại (thêm 1 dòng lịch sử)
- * PUT    /api/customers/:id/approve        -> duyệt hội viên tự đăng ký + dự báo
- * POST   /api/customers/upload-csv         -> nhập CSV + dự báo + LƯU NGAY (form-data: file, region, onDuplicate?)
- * POST   /api/customers/bulk               -> "Lưu tất cả" từ trang Dự báo (JSON: region, rows, onDuplicate?)
- * POST   /api/customers/:id/notify         -> gửi lời nhắc (admin_message)
- * GET    /api/customers/care?region=vn     -> "Cần chăm sóc tuần này": top hội viên mức Cao (mục 4.4)
- * POST   /api/customers/rescore            -> "Chấm điểm ngay": chấm lại cả 1 thị trường (cốt lõi mục 4.3)
+ * QUẢN LÝ HỘI VIÊN (Admin / Staff — server.js đã chặn người chưa đăng nhập)
+ * ------------------------------------------------------------------------
+ * GET    /api/customers?region=vn          -> danh sách 1 thị trường (trường cần cho bảng)
+ * GET    /api/customers/summary            -> Tổng quan: đếm theo thị trường, mức nguy cơ, trạng thái chăm sóc
+ * GET    /api/customers/care?region=vn     -> Danh sách ưu tiên chăm sóc (Nguy cơ cao + Cần lưu ý)
+ * GET    /api/customers/:id                -> chi tiết: lịch sử đánh giá, nhật ký chăm sóc, ưu đãi đã cấp
+ * POST   /api/customers                    -> thêm hội viên + đánh giá
+ * PUT    /api/customers/:id                -> sửa chỉ số + đánh giá lại (thêm 1 dòng lịch sử)
+ * POST   /api/customers/:id/rescore        -> cập nhật đánh giá cho 1 hội viên
+ * PATCH  /api/customers/:id/outreach       -> cập nhật trạng thái chăm sóc + ghi chú
+ * --- Chỉ Admin ---
+ * DELETE /api/customers/:id
+ * POST   /api/customers/upload-csv         -> nhập CSV + đánh giá + lưu (form-data: file, region, onDuplicate?)
+ * POST   /api/customers/bulk               -> lưu nhiều dòng (JSON: region, rows, onDuplicate?)
+ * POST   /api/customers/rescore            -> cập nhật đánh giá toàn bộ 1 thị trường
  *
- * LUẬT TRÙNG (dùng chung cho upload-csv và bulk):
- *   "Trùng" = cùng họ tên (không phân biệt hoa/thường, bỏ khoảng trắng thừa) + cùng thị trường.
- *   - Chưa gửi onDuplicate mà có trùng -> trả 409 kèm danh sách tên trùng, CHƯA lưu gì;
- *     frontend hỏi người dùng rồi gửi lại với onDuplicate = 'update' | 'skip'.
- *   - 'update': ghi 7 cột mới + kết quả dự báo mới vào hồ sơ cũ, thêm 1 dòng lịch sử (không tạo người mới).
- *   - 'skip'  : giữ nguyên hồ sơ cũ.
- *   - Dòng lỗi dữ liệu không bao giờ được lưu.
- *   - BẮT BUỘC có họ tên (cột fullName) mới được LƯU. Dòng không có tên báo lỗi, không lưu.
- *     (Trang dự báo dùng thử / mục Dự báo vẫn chấp nhận file không có tên — chỉ là không lưu được.)
- *
- * Chỉ còn 1 mô hình (Logistic Regression cân bằng, 7 cột). Trường "model_type" cũ gửi lên sẽ bị bỏ qua.
+ * LUẬT TRÙNG (upload-csv, bulk): "Trùng" = cùng họ tên (không phân biệt hoa/thường, bỏ khoảng trắng thừa) + cùng thị trường.
+ *   Chưa gửi onDuplicate mà có trùng -> 409 kèm danh sách tên, chưa lưu gì; gửi lại với 'update' | 'skip'.
  */
 const express = require('express');
 const router = express.Router();
 const multer = require('multer');
 const Customer = require('../models/Customer');
-const verifyToken = require('../middleware/auth');
+const { OUTREACH_STATUSES } = require('../models/Customer');
+const { verifyToken, requireAdmin } = require('../middleware/auth');
+const Offer = require('../models/Offer');
 const {
     FEATURES, DEFAULT_REGION, PLANS, AiError, normalizeRegion, pickFeatures,
-    callFlask, predictOne, predictBatch, toPredictionDoc, parseCsv, sendError,
+    predictOne, predictBatch, toPredictionDoc, parseCsv, sendError, FEATURE_LABELS,
 } = require('../utils/ai');
 
 // CSV đọc thẳng trong RAM (không tạo file tạm trong uploads/), tối đa 5MB
@@ -72,17 +64,6 @@ const checkPlan = (features, region) => {
     }
 };
 
-// --- 0. CHỈ SỐ ĐÁNH GIÁ MÔ HÌNH (theo thị trường, mặc định vn) ---
-router.get('/metrics', verifyToken, async (req, res) => {
-    try {
-        const region = normalizeRegion(req.query.region);
-        const data = await callFlask('get', '/metrics', undefined, { region });
-        res.status(200).json(data);
-    } catch (error) {
-        sendError(res, error, 'Lỗi kết nối đến AI Server để lấy metrics.');
-    }
-});
-
 // --- 1. THÊM HỘI VIÊN MỚI & DỰ BÁO ---
 router.post('/', verifyToken, async (req, res) => {
     try {
@@ -92,7 +73,6 @@ router.post('/', verifyToken, async (req, res) => {
         const region = normalizeRegion(body.region);
         const features = pickFeatures(body);
         checkPlan(features, region);
-        console.log(`➡️ Dự báo hội viên mới | thị trường: ${region}`);
 
         const prediction = toPredictionDoc(await predictOne(features, region, ADMIN_LANG));
         const newCustomer = new Customer({
@@ -100,15 +80,14 @@ router.post('/', verifyToken, async (req, res) => {
             actualPhoneNumber: body.actualPhoneNumber ? String(body.actualPhoneNumber).trim() : undefined,
             ...features,
             region,
-            status: 'Đang hoạt động', // Admin tự thêm -> hội viên đã hoạt động, không cần duyệt
+            status: ACTIVE,
             prediction,
             predictionHistory: [prediction],
         });
 
         const saved = (await newCustomer.save()).toObject();
-        delete saved.password;
         delete saved.predictionHistory;
-        res.status(201).json({ message: 'Thêm hội viên và dự báo thành công!', customer: saved });
+        res.status(201).json({ message: 'Đã thêm hội viên và đánh giá nguy cơ.', customer: saved });
     } catch (error) {
         sendError(res, error, 'Lỗi server khi thêm hội viên.');
     }
@@ -118,7 +97,8 @@ router.post('/', verifyToken, async (req, res) => {
 // Tối ưu tốc độ: lọc theo thị trường ngay trong MongoDB, bỏ các trường màn hình không dùng
 // (mật khẩu, lịch sử, lý do/cảnh báo, 6 cột cũ của mô hình 13 cột), dùng .lean() (trả object thường, nhanh hơn).
 const LIST_EXCLUDE = [
-    '-password', '-predictionHistory', '-prediction.reasons', '-prediction.warnings',
+    '-password', '-username', '-admin_message', '-expectedStartDate',
+    '-predictionHistory', '-outreachLog', '-prediction.warnings', '-prediction.protective', '-prediction.flags',
     '-gender', '-Near_Location', '-Partner', '-Promo_friends', '-Phone', '-Group_visits', '-actual_churn', '-__v',
 ].join(' ');
 
@@ -135,53 +115,53 @@ router.get('/', verifyToken, async (req, res) => {
     }
 });
 
-// --- 2b. CHUÔNG "KHÁCH CHỜ DUYỆT": chỉ người đang chờ duyệt, vài trường để hiển thị ---
-router.get('/pending', verifyToken, async (req, res) => {
-    try {
-        const pending = await Customer.find({ status: 'Chờ duyệt' })
-            .select('fullName actualPhoneNumber Contract_period region createdAt')
-            .sort({ createdAt: -1 })
-            .limit(100)
-            .lean();
-        res.status(200).json(pending);
-    } catch (error) {
-        sendError(res, error, 'Lỗi khi lấy danh sách chờ duyệt.');
-    }
-});
-
-// --- 2c. TỔNG QUAN 2 THỊ TRƯỜNG: MongoDB tự đếm, không gửi cả danh sách về trình duyệt ---
-// Trả về: { vn: { total, Cao, 'Trung bình', Thấp, pending }, global: { ... } }
-// "pending" = Chờ duyệt HOẶC chưa có kết quả dự báo (không gộp vào "An toàn").
+// --- 2c. TỔNG QUAN: MongoDB tự đếm, không gửi cả danh sách về trình duyệt ---
+// Theo thị trường: { total, Cao, 'Trung bình', Thấp, pending, outreach: {...}, highOutreach: {...} (chỉ Nguy cơ cao),
+//   renewed30d, offers30d: { count, cost } }
 router.get('/summary', verifyToken, async (req, res) => {
     try {
-        const groups = await Customer.aggregate([
-            {
-                $group: {
-                    _id: {
-                        region: { $ifNull: ['$region', DEFAULT_REGION] },   // hồ sơ cũ chưa có region -> 'vn'
-                        level: {
-                            $cond: [
-                                { $or: [
-                                    { $eq: ['$status', 'Chờ duyệt'] },
-                                    { $not: [{ $in: ['$prediction.risk_level', LEVELS] }] },
-                                ] },
-                                'pending',
-                                '$prediction.risk_level',
-                            ],
+        const regionExpr = { $ifNull: ['$region', DEFAULT_REGION] };
+        const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+        const [groups, renewed, offers] = await Promise.all([
+            Customer.aggregate([
+                { $match: { status: { $ne: 'Hết hạn' } } },
+                {
+                    $group: {
+                        _id: {
+                            region: regionExpr,
+                            level: { $cond: [{ $in: ['$prediction.risk_level', LEVELS] }, '$prediction.risk_level', 'pending'] },
+                            outreach: { $ifNull: ['$outreach.status', 'none'] },
                         },
+                        count: { $sum: 1 },
                     },
-                    count: { $sum: 1 },
                 },
-            },
+            ]),
+            Customer.aggregate([
+                { $match: { 'outreach.status': 'renewed', 'outreach.updatedAt': { $gte: since } } },
+                { $group: { _id: regionExpr, count: { $sum: 1 } } },
+            ]),
+            Offer.aggregate([
+                { $match: { status: 'sent', createdAt: { $gte: since } } },
+                { $group: { _id: '$region', count: { $sum: 1 }, cost: { $sum: '$discount_amount' } } },
+            ]),
         ]);
 
-        const empty = () => ({ total: 0, 'Cao': 0, 'Trung bình': 0, 'Thấp': 0, pending: 0 });
+        const outreachZero = () => Object.fromEntries(OUTREACH_STATUSES.map((st) => [st, 0]));
+        const empty = () => ({
+            total: 0, 'Cao': 0, 'Trung bình': 0, 'Thấp': 0, pending: 0,
+            outreach: outreachZero(), highOutreach: outreachZero(), renewed30d: 0, offers30d: { count: 0, cost: 0 },
+        });
         const result = { vn: empty(), global: empty() };
         groups.forEach(({ _id, count }) => {
             const bucket = result[_id.region] || result[DEFAULT_REGION];
+            const st = OUTREACH_STATUSES.includes(_id.outreach) ? _id.outreach : 'none';
             bucket[_id.level] += count;
             bucket.total += count;
+            bucket.outreach[st] += count;
+            if (_id.level === 'Cao') bucket.highOutreach[st] += count;
         });
+        renewed.forEach(({ _id, count }) => { (result[_id] || result[DEFAULT_REGION]).renewed30d += count; });
+        offers.forEach(({ _id, count, cost }) => { if (result[_id]) result[_id].offers30d = { count, cost }; });
         res.status(200).json(result);
     } catch (error) {
         sendError(res, error, 'Lỗi khi tổng hợp số liệu.');
@@ -189,11 +169,11 @@ router.get('/summary', verifyToken, async (req, res) => {
 });
 
 // --- 3. XÓA HỘI VIÊN ---
-router.delete('/:id', verifyToken, async (req, res) => {
+router.delete('/:id', verifyToken, requireAdmin, async (req, res) => {
     try {
         const deletedCustomer = await Customer.findByIdAndDelete(req.params.id);
         if (!deletedCustomer) return res.status(404).json({ error: 'Không tìm thấy hội viên để xóa.' });
-        res.status(200).json({ message: 'Đã xóa hội viên thành công!' });
+        res.status(200).json({ message: 'Đã xóa hội viên.' });
     } catch (error) {
         sendError(res, error, 'Lỗi server khi xóa hội viên.');
     }
@@ -220,48 +200,18 @@ router.put('/:id', verifyToken, async (req, res) => {
             req.params.id,
             { $set, $push: historyPush(prediction) },
             { new: true, runValidators: true },
-        ).select('-password -predictionHistory');
+        ).select('-predictionHistory -outreachLog');
 
-        res.status(200).json({ message: 'Cập nhật và dự báo lại thành công!', customer: updatedCustomer });
+        res.status(200).json({ message: 'Đã lưu thay đổi và cập nhật đánh giá.', customer: updatedCustomer });
     } catch (error) {
         sendError(res, error, 'Lỗi server khi cập nhật hội viên.');
-    }
-});
-
-// --- 5. DUYỆT HỘI VIÊN TỰ ĐĂNG KÝ (Admin) ---
-router.put('/:id/approve', verifyToken, async (req, res) => {
-    try {
-        const customer = await Customer.findById(req.params.id);
-        if (!customer) return res.status(404).json({ error: 'Không tìm thấy hội viên!' });
-        if (customer.status === 'Đang hoạt động') return res.status(400).json({ error: 'Hội viên này đã được duyệt rồi!' });
-
-        const body = req.body || {};
-        const region = normalizeRegion(customer.region || body.region || DEFAULT_REGION);
-
-        const prediction = toPredictionDoc(await predictOne(pickFeatures(customer.toObject()), region, ADMIN_LANG));
-
-        customer.status = 'Đang hoạt động';
-        customer.region = region;
-        customer.prediction = prediction;
-        if (Array.isArray(customer.predictionHistory)) {
-            customer.predictionHistory.push(prediction);
-            if (customer.predictionHistory.length > HISTORY_LIMIT) customer.predictionHistory.shift();
-        }
-
-        await customer.save();
-        const plain = customer.toObject();
-        delete plain.password;
-        delete plain.predictionHistory;
-        res.status(200).json({ message: 'Đã duyệt và đánh giá rủi ro thành công!', customer: plain });
-    } catch (error) {
-        sendError(res, error, 'Lỗi server khi duyệt hội viên.');
     }
 });
 
 /* ===================== LƯU HÀNG LOẠT + LUẬT TRÙNG ===================== */
 const MAX_SAVE_ROWS = 5000;
 const DUPLICATE_MODES = ['update', 'skip'];
-const NEED_NAME_MSG = 'File cần có cột fullName (họ tên hội viên) để lưu vào hệ thống.';
+const NEED_NAME_MSG = 'File cần có cột Họ tên để lưu vào hệ thống.';
 
 /** "  Nguyễn  Văn An " -> "nguyễn văn an" (NFC: gộp dấu tiếng Việt gõ kiểu tổ hợp từ Excel/Mac) */
 const nameKey = (name) => String(name || '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -331,7 +281,7 @@ const saveMany = async (region, items, onDuplicate) => {
         const key = nameKey(fullName);
 
         if (!key) {
-            rowErrors.push({ line: it.line, fullName: '', message: 'Thiếu họ tên (cột fullName), không lưu được.' });
+            rowErrors.push({ line: it.line, fullName: '', message: 'Thiếu họ tên, không lưu được.' });
             return;
         }
 
@@ -349,7 +299,7 @@ const saveMany = async (region, items, onDuplicate) => {
         if (isDuplicate) updatedRows += 1;                            // trùng với dòng phía trên trong file -> dòng sau thay dòng trước
         newDocs.set(key, {
             fullName, actualPhoneNumber: phone, ...features, region,
-            status: 'Đang hoạt động', prediction, predictionHistory: [prediction],
+            status: ACTIVE, prediction, predictionHistory: [prediction],
         });
     });
 
@@ -402,7 +352,7 @@ const sendSaveResult = (res, region, result) => {
 };
 
 // --- 6. NHẬP HỘI VIÊN TỪ CSV & LƯU NGAY (nút "Tải lên CSV" ở trang Hội viên VN / Quốc tế) ---
-router.post('/upload-csv', verifyToken, uploadCsv, async (req, res) => {
+router.post('/upload-csv', verifyToken, requireAdmin, uploadCsv, async (req, res) => {
     try {
         if (!req.file) throw new AiError(400, 'Vui lòng chọn một file CSV.');
 
@@ -411,7 +361,7 @@ router.post('/upload-csv', verifyToken, uploadCsv, async (req, res) => {
         const { headers, rows, missingColumns } = parseCsv(req.file.buffer);
 
         if (missingColumns.length) {
-            throw new AiError(400, `File CSV thiếu ${missingColumns.length} cột bắt buộc: ${missingColumns.join(', ')}.`);
+            throw new AiError(400, `File CSV thiếu ${missingColumns.length} cột bắt buộc: ${missingColumns.map((c) => FEATURE_LABELS[c] || c).join(', ')}. Hãy dùng file mẫu.`);
         }
         if (rows.length > MAX_SAVE_ROWS) throw new AiError(413, `Tối đa ${MAX_SAVE_ROWS} dòng mỗi lần (file có ${rows.length} dòng).`);
         if (!headers.includes('fullName')) throw new AiError(400, NEED_NAME_MSG);
@@ -427,7 +377,7 @@ router.post('/upload-csv', verifyToken, uploadCsv, async (req, res) => {
 
 // --- 6b. "LƯU TẤT CẢ" TỪ TRANG DỰ BÁO (đã xem kết quả trước, giờ mới lưu) ---
 // Body: { region, onDuplicate?, rows: [{ line, fullName, actualPhoneNumber, input: {7 cột} }] }
-router.post('/bulk', verifyToken, async (req, res) => {
+router.post('/bulk', verifyToken, requireAdmin, async (req, res) => {
     try {
         const body = req.body || {};
         const region = normalizeRegion(body.region);
@@ -449,8 +399,8 @@ router.post('/bulk', verifyToken, async (req, res) => {
 });
 
 /* ===================== CẦN CHĂM SÓC (4.4) + CHẤM ĐIỂM NGAY (4.3) ===================== */
-const CARE_DEFAULT_LIMIT = 10;
-const CARE_MAX_LIMIT = 50;
+const CARE_DEFAULT_LIMIT = 50;
+const CARE_MAX_LIMIT = 500;
 const RESCORE_CHUNK = 1000;
 
 /**
@@ -464,23 +414,30 @@ const isNewlyHigh = (history = []) => {
     return last === 'Cao' && (prev === 'Thấp' || prev === 'Trung bình');
 };
 
-// --- 8. CẦN CHĂM SÓC TUẦN NÀY: hội viên mức Cao, % giảm dần (bằng % thì ai còn ít tháng hơn đứng trước) ---
-// GET /api/customers/care?region=vn&limit=10
+// --- 8. DANH SÁCH ƯU TIÊN CHĂM SÓC: Nguy cơ cao trước, rồi Cần lưu ý; cùng mức thì điểm cao hơn / sắp hết hạn hơn đứng trước ---
+// GET /api/customers/care?region=vn&levels=Cao,Trung bình&limit=200
 router.get('/care', verifyToken, async (req, res) => {
     try {
         const region = normalizeRegion(req.query.region);
         const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || CARE_DEFAULT_LIMIT, 1), CARE_MAX_LIMIT);
+        const wanted = String(req.query.levels || 'Cao,Trung bình').split(',').map((x) => x.trim())
+            .filter((x) => ['Cao', 'Trung bình'].includes(x));
+        const levels = wanted.length ? wanted : ['Cao'];
 
-        // Chỉ lấy các trường cần hiển thị + 2 lần dự báo cuối (để biết "Mới lên Cao") -> nhẹ
-        const highs = await Customer.find({ ...regionFilter(region), status: ACTIVE, 'prediction.risk_level': 'Cao' })
+        const members = await Customer.find({ ...regionFilter(region), status: ACTIVE, 'prediction.risk_level': { $in: levels } })
             .select({
                 fullName: 1, actualPhoneNumber: 1, Contract_period: 1, Month_to_end_contract: 1,
-                prediction: 1, predictionHistory: { $slice: -2 },
+                Avg_class_frequency_current_month: 1, Avg_class_frequency_total: 1,
+                'prediction.probability_percent': 1, 'prediction.risk_level': 1, 'prediction.factors': 1,
+                'prediction.reasons': 1, 'prediction.last_predicted_at': 1,
+                outreach: 1, predictionHistory: { $slice: -2 },
             })
             .lean();
 
-        const sorted = highs.sort((a, b) =>
-            (b.prediction?.probability_percent ?? 0) - (a.prediction?.probability_percent ?? 0)
+        const rank = { 'Cao': 0, 'Trung bình': 1 };
+        const sorted = members.sort((a, b) =>
+            rank[a.prediction?.risk_level] - rank[b.prediction?.risk_level]
+            || (b.prediction?.probability_percent ?? 0) - (a.prediction?.probability_percent ?? 0)
             || (a.Month_to_end_contract ?? 0) - (b.Month_to_end_contract ?? 0));
 
         const items = sorted.slice(0, limit).map((c) => ({
@@ -489,27 +446,33 @@ router.get('/care', verifyToken, async (req, res) => {
             actualPhoneNumber: c.actualPhoneNumber,
             Contract_period: c.Contract_period,
             Month_to_end_contract: c.Month_to_end_contract,
+            Avg_class_frequency_current_month: c.Avg_class_frequency_current_month,
+            Avg_class_frequency_total: c.Avg_class_frequency_total,
+            risk_level: c.prediction?.risk_level,
             probability_percent: c.prediction?.probability_percent,
+            topFactor: (c.prediction?.factors || [])[0] || null,
             mainReason: (c.prediction?.reasons || [])[0] || '',
             last_predicted_at: c.prediction?.last_predicted_at,
             newlyHigh: isNewlyHigh(c.predictionHistory),
+            outreach: c.outreach || { status: 'none' },
         }));
 
         res.status(200).json({
             region,
-            totalHigh: highs.length,
-            newlyHighCount: highs.filter((c) => isNewlyHigh(c.predictionHistory)).length,
+            total: members.length,
+            totalHigh: members.filter((c) => c.prediction?.risk_level === 'Cao').length,
+            newlyHighCount: members.filter((c) => isNewlyHigh(c.predictionHistory)).length,
             items,
         });
     } catch (error) {
-        sendError(res, error, 'Lỗi khi lấy danh sách cần chăm sóc.');
+        sendError(res, error, 'Lỗi khi lấy danh sách ưu tiên chăm sóc.');
     }
 });
 
-// --- 9. CHẤM ĐIỂM NGAY: chấm lại toàn bộ hội viên ĐANG HOẠT ĐỘNG của 1 thị trường từ 7 chỉ số đang lưu ---
+// --- 9. CẬP NHẬT ĐÁNH GIÁ: chấm lại toàn bộ hội viên ĐANG HOẠT ĐỘNG của 1 thị trường từ 7 chỉ số đang lưu ---
 // POST /api/customers/rescore   body: { region }
-// Mỗi người: cập nhật prediction + thêm 1 dòng predictionHistory. Người "Chờ duyệt" không bị chấm.
-router.post('/rescore', verifyToken, async (req, res) => {
+// Mỗi người: cập nhật prediction + thêm 1 dòng predictionHistory. Chỉ hội viên đang hoạt động.
+router.post('/rescore', verifyToken, requireAdmin, async (req, res) => {
     try {
         const region = normalizeRegion((req.body || {}).region);
         const fields = ['_id', 'fullName', 'prediction', ...FEATURES].join(' ');
@@ -542,28 +505,79 @@ router.post('/rescore', verifyToken, async (req, res) => {
         }
 
         const scored = ops.length;
-        const message = `Đã chấm lại ${scored} hội viên ${REGION_NAME[region]}: `
-            + LEVELS.map((l) => `${counts[l]} ${l}`).join(', ') + '.'
-            + (newlyHigh ? ` ${newlyHigh} người vừa chuyển lên Cao.` : '')
-            + (rowErrors.length ? ` ${rowErrors.length} hội viên thiếu/sai số liệu nên không chấm được.` : '');
+        const message = `Đã cập nhật đánh giá ${scored} hội viên ${REGION_NAME[region]}: `
+            + `${counts['Cao']} Nguy cơ cao, ${counts['Trung bình']} Cần lưu ý, ${counts['Thấp']} Ổn định.`
+            + (newlyHigh ? ` ${newlyHigh} người vừa chuyển sang Nguy cơ cao.` : '')
+            + (rowErrors.length ? ` ${rowErrors.length} hội viên thiếu hoặc sai số liệu nên chưa đánh giá được.` : '');
         res.status(200).json({
             message, total: members.length, scored, failed: rowErrors.length,
             counts, newlyHigh, rowErrors: rowErrors.slice(0, 100),
         });
     } catch (error) {
-        sendError(res, error, 'Lỗi khi chấm điểm lại.');
+        sendError(res, error, 'Lỗi khi cập nhật đánh giá.');
     }
 });
 
-// --- 7. GỬI LỜI NHẮC ---
-router.post('/:id/notify', verifyToken, async (req, res) => {
+
+/* ===================== CHI TIẾT 1 HỘI VIÊN (đặt cuối để không che các đường dẫn cố định ở trên) ===================== */
+const OUTREACH_LOG_LIMIT = 100;
+const DETAIL_EXCLUDE = '-password -username -admin_message -expectedStartDate -gender -Near_Location -Partner '
+    + '-Promo_friends -Phone -Group_visits -actual_churn -__v';
+const isObjectId = (id) => /^[0-9a-f]{24}$/i.test(String(id));
+
+const loadDetail = async (id) => {
+    const customer = await Customer.findById(id).select(DETAIL_EXCLUDE).lean();
+    if (!customer) return null;
+    const offers = await Offer.find({ customer: customer._id }).sort({ createdAt: -1 }).limit(20)
+        .select('code discount_percent discount_amount final_price plan_price currency Contract_period expires_at createdAt sent_by kind message')
+        .lean();
+    return { ...customer, outreachLog: [...(customer.outreachLog || [])].reverse(), offers };
+};
+
+// GET /api/customers/:id
+router.get('/:id', verifyToken, async (req, res) => {
     try {
-        const { message } = req.body || {};
-        const customer = await Customer.findByIdAndUpdate(req.params.id, { admin_message: message }, { new: true });
-        if (!customer) return res.status(404).json({ error: 'Không tìm thấy hội viên.' });
-        res.status(200).json({ message: 'Đã gửi thông báo đến hội viên!' });
+        const detail = isObjectId(req.params.id) ? await loadDetail(req.params.id) : null;
+        if (!detail) return res.status(404).json({ error: 'Không tìm thấy hội viên.' });
+        res.status(200).json(detail);
     } catch (error) {
-        sendError(res, error, 'Lỗi server khi gửi thông báo.');
+        sendError(res, error, 'Lỗi khi lấy thông tin hội viên.');
+    }
+});
+
+// POST /api/customers/:id/rescore -> cập nhật đánh giá 1 hội viên từ chỉ số đang lưu
+router.post('/:id/rescore', verifyToken, async (req, res) => {
+    try {
+        const c = isObjectId(req.params.id)
+            ? await Customer.findById(req.params.id).select(['region', ...FEATURES].join(' ')).lean()
+            : null;
+        if (!c) return res.status(404).json({ error: 'Không tìm thấy hội viên.' });
+        const region = normalizeRegion(c.region || DEFAULT_REGION);
+        const prediction = toPredictionDoc(await predictOne(pickFeatures(c), region, ADMIN_LANG));
+        await Customer.updateOne({ _id: c._id }, { $set: { prediction }, $push: historyPush(prediction) });
+        res.status(200).json({ message: 'Đã cập nhật đánh giá.', customer: await loadDetail(c._id) });
+    } catch (error) {
+        sendError(res, error, 'Lỗi khi cập nhật đánh giá.');
+    }
+});
+
+// PATCH /api/customers/:id/outreach  body: { status, note? }
+router.patch('/:id/outreach', verifyToken, async (req, res) => {
+    try {
+        const { status, note } = req.body || {};
+        if (!OUTREACH_STATUSES.includes(status)) throw new AiError(400, 'Trạng thái chăm sóc không hợp lệ.');
+        if (!isObjectId(req.params.id)) return res.status(404).json({ error: 'Không tìm thấy hội viên.' });
+        const cleanNote = note ? String(note).trim().slice(0, 1000) : undefined;
+        const by = req.user?.fullName || 'Nhân viên';
+        const at = new Date();
+        const updated = await Customer.findByIdAndUpdate(req.params.id, {
+            $set: { outreach: { status, updatedAt: at, updatedBy: by } },
+            $push: { outreachLog: { $each: [{ status, note: cleanNote, by, at }], $slice: -OUTREACH_LOG_LIMIT } },
+        }, { new: true }).select('_id');
+        if (!updated) return res.status(404).json({ error: 'Không tìm thấy hội viên.' });
+        res.status(200).json({ message: 'Đã cập nhật trạng thái chăm sóc.', customer: await loadDetail(updated._id) });
+    } catch (error) {
+        sendError(res, error, 'Lỗi khi cập nhật trạng thái chăm sóc.');
     }
 });
 

@@ -1,9 +1,10 @@
 /**
- * ĐĂNG NHẬP / TẠO TÀI KHOẢN CHO ADMIN & NHÂN VIÊN
- * -----------------------------------------------
- * POST /api/auth/login     -> công khai: đăng nhập, trả token + user
- * POST /api/auth/register  -> CHỈ ADMIN đã đăng nhập mới tạo được tài khoản Admin/Staff
- *                             (tài khoản Admin đầu tiên tạo bằng: node seed.js)
+ * ĐĂNG NHẬP / TÀI KHOẢN ADMIN & NHÂN VIÊN
+ * ---------------------------------------
+ * POST   /api/auth/login       -> công khai: đăng nhập, trả token + user
+ * POST   /api/auth/register    -> chỉ Admin: tạo tài khoản Admin/Staff (Admin đầu tiên: node seed.js)
+ * GET    /api/auth/users       -> chỉ Admin: danh sách tài khoản
+ * DELETE /api/auth/users/:id   -> chỉ Admin: xóa tài khoản (không tự xóa chính mình)
  */
 const express = require('express');
 const router = express.Router();
@@ -32,7 +33,7 @@ router.post('/register', verifyToken, requireAdmin, async (req, res) => {
         // Kiểm tra xem tài khoản đã tồn tại chưa
         const existingUser = await User.findOne({ username: String(username).trim() });
         if (existingUser) {
-            return res.status(400).json({ error: 'Tên đăng nhập đã tồn tại!' });
+            return res.status(400).json({ error: 'Tên đăng nhập đã được sử dụng.' });
         }
 
         // Mã hóa mật khẩu
@@ -47,7 +48,7 @@ router.post('/register', verifyToken, requireAdmin, async (req, res) => {
         });
 
         await newUser.save();
-        res.status(201).json({ message: 'Tạo tài khoản thành công!' });
+        res.status(201).json({ message: 'Đã tạo tài khoản.' });
     } catch (error) {
         console.error('Lỗi đăng ký:', error);
         res.status(500).json({ error: 'Lỗi server khi đăng ký.' });
@@ -64,14 +65,10 @@ router.post('/login', async (req, res) => {
 
         // Tìm user trong Database
         const user = await User.findOne({ username: String(username).trim() });
-        if (!user) {
-            return res.status(400).json({ error: 'Tài khoản không tồn tại!' });
-        }
-
-        // So sánh mật khẩu
-        const isMatch = await bcrypt.compare(String(password), user.password);
+        // Không tiết lộ tài khoản có tồn tại hay không
+        const isMatch = user ? await bcrypt.compare(String(password), user.password) : false;
         if (!isMatch) {
-            return res.status(400).json({ error: 'Sai mật khẩu!' });
+            return res.status(401).json({ error: 'Tên đăng nhập hoặc mật khẩu không đúng.' });
         }
 
         // Tạo Token chứa thông tin quyền (role)
@@ -81,6 +78,7 @@ router.post('/login', async (req, res) => {
             message: 'Đăng nhập thành công!',
             token,
             user: {
+                id: user._id,
                 username: user.username,
                 fullName: user.fullName,
                 role: user.role,
@@ -89,6 +87,33 @@ router.post('/login', async (req, res) => {
     } catch (error) {
         console.error('Lỗi đăng nhập:', error);
         res.status(500).json({ error: 'Lỗi server khi đăng nhập.' });
+    }
+});
+
+// 3. API: DANH SÁCH TÀI KHOẢN (chỉ Admin)
+router.get('/users', verifyToken, requireAdmin, async (req, res) => {
+    try {
+        const users = await User.find().select('username fullName role createdAt').sort({ createdAt: 1 }).lean();
+        res.status(200).json(users);
+    } catch (error) {
+        console.error('Lỗi lấy tài khoản:', error);
+        res.status(500).json({ error: 'Lỗi server khi lấy danh sách tài khoản.' });
+    }
+});
+
+// 4. API: XÓA TÀI KHOẢN (chỉ Admin, không tự xóa mình)
+router.delete('/users/:id', verifyToken, requireAdmin, async (req, res) => {
+    try {
+        if (String(req.params.id) === String(req.user.id)) {
+            return res.status(400).json({ error: 'Không thể xóa tài khoản đang đăng nhập.' });
+        }
+        if (!/^[0-9a-f]{24}$/i.test(req.params.id)) return res.status(404).json({ error: 'Không tìm thấy tài khoản.' });
+        const deleted = await User.findByIdAndDelete(req.params.id);
+        if (!deleted) return res.status(404).json({ error: 'Không tìm thấy tài khoản.' });
+        res.status(200).json({ message: 'Đã xóa tài khoản.' });
+    } catch (error) {
+        console.error('Lỗi xóa tài khoản:', error);
+        res.status(500).json({ error: 'Lỗi server khi xóa tài khoản.' });
     }
 });
 

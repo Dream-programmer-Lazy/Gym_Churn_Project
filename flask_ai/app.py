@@ -120,10 +120,10 @@ MSG = {
     'plan_zero':    {'vi': 'Thời hạn gói tập phải ít nhất 1 tháng.', 'en': 'The plan must be at least 1 month long.'},
     'mte_gt':       {'vi': 'Số tháng còn lại không được lớn hơn thời hạn gói tập.', 'en': 'Months left cannot be longer than the plan.'},
     'freq_max':     {'vi': "'{label}' tối đa {max} buổi/tuần.", 'en': "'{label}' can be at most {max} visits a week."},
-    'unseen_plan':  {'vi': 'Mô hình {region} chưa từng học gói {value} tháng (chỉ học gói {allowed} tháng). Kết quả kém tin cậy hơn.',
-                     'en': 'The {region} model never saw a {value}-month plan (only {allowed}). The result is less reliable.'},
-    'out_of_range': {'vi': "'{label}' = {value} nằm ngoài vùng dữ liệu huấn luyện ({lo} đến {hi}). Kết quả kém tin cậy hơn.",
-                     'en': "'{label}' = {value} is outside the training data range ({lo} to {hi}). The result is less reliable."},
+    'unseen_plan':  {'vi': 'Gói {value} tháng không phổ biến ở thị trường {region} (thường là gói {allowed} tháng). Nên kiểm tra lại.',
+                     'en': 'A {value}-month plan is unusual in {region} (usually {allowed} months). Please double-check.'},
+    'out_of_range': {'vi': "{label}: {value} là số liệu bất thường (thường từ {lo} đến {hi}). Nên kiểm tra lại.",
+                     'en': "{label}: {value} is unusual (typically {lo} to {hi}). Please double-check."},
     'freq_gap':     {'vi': 'Tần suất tháng gần nhất lệch rất xa tần suất trung bình. Hãy kiểm tra lại số liệu.',
                      'en': 'Last month’s visits are very different from the average. Please double-check the numbers.'},
     'new_member':   {'vi': 'Hội viên mới dưới 1 tháng thường có tần suất trung bình bằng tần suất tháng gần nhất.',
@@ -319,7 +319,7 @@ def explain(values, region, bundle, lang, top_k=3):
         mean = profile[f]['mean']
         state = 'low' if x < mean else 'high'
         detail = tr('avg_detail', lang, value=fmt_value(f, x, region, lang), mean=fmt_value(f, mean, region, lang))
-        items.append(_reason_item(f, state, contrib[f], detail, lang, x))
+        items.append(_reason_item(f, state, contrib[f], detail, lang, x, {'mean': round(float(mean), 4)}))
 
     t, c = values[FREQ_TOTAL], values[FREQ_CURRENT]
     mean_now = profile[FREQ_CURRENT]['mean']
@@ -332,7 +332,7 @@ def explain(values, region, bundle, lang, top_k=3):
         state = 'stable_low' if c < mean_now else 'stable_high'
         detail = tr('trend_flat', lang, **nums)
     items.append(_reason_item('frequency_trend', state, contrib[FREQ_TOTAL] + contrib[FREQ_CURRENT], detail, lang, c,
-                              {'values': {FREQ_TOTAL: t, FREQ_CURRENT: c}}))
+                              {'values': {FREQ_TOTAL: t, FREQ_CURRENT: c}, 'mean': round(float(mean_now), 4)}))
 
     increasing = sorted([it for it in items if it['impact'] >= MIN_IMPACT], key=lambda it: -it['impact'])[:top_k]
     protective = sorted([it for it in items if it['impact'] <= -MIN_IMPACT], key=lambda it: it['impact'])[:top_k]
