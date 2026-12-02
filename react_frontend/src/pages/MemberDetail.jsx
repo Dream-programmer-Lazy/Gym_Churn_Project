@@ -37,7 +37,7 @@ function Assessment({ c }) {
     <div className="assessment">
       <div className="score-block">
         <div className="section-label">{t('level.score')}</div>
-        <div className="score-big num">{score}<small>/100</small></div>
+        <div className="score-big num">{score}<small>%</small></div>
         <div><RiskBadge level={level} /></div>
         <div className="score-scale" title={t('level.scoreHint')}><div className={`score-scale-fill fill-${level}`} style={{ width: `${score}%` }} /></div>
         <ScoreTicks />
@@ -115,7 +115,7 @@ function History({ c }) {
             <tr key={`${h.last_predicted_at}-${i}`}>
               <td className="muted num">{fmtDateTime(h.last_predicted_at, lang)}</td>
               <td><RiskBadge level={lv} size="sm" /></td>
-              <td className="is-num num">{scoreOf(h.probability_percent)}</td>
+              <td className="is-num num">{scoreOf(h.probability_percent)}%</td>
             </tr>
           );
         })}

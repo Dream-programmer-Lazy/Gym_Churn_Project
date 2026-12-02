@@ -22,7 +22,7 @@ const vi = {
   },
   level: {
     high: 'Nguy cơ cao', watch: 'Cần lưu ý', healthy: 'Ổn định', pending: 'Chưa đánh giá',
-    title: 'Đánh giá nguy cơ rời bỏ', score: 'Điểm nguy cơ', scoreHint: 'Thang 0–100. Từ 70 là Nguy cơ cao, từ 50 là Cần lưu ý.',
+    title: 'Đánh giá nguy cơ rời bỏ', score: 'Điểm nguy cơ', scoreHint: 'Thang 0–100%. Từ 70% là Nguy cơ cao, từ 50% là Cần lưu ý.',
   },
   outreach: {
     none: 'Chưa liên hệ', contacted: 'Đã liên hệ', scheduled: 'Hẹn quay lại', renewed: 'Đã gia hạn', no_response: 'Không phản hồi',
@@ -236,7 +236,7 @@ const en = {
   },
   level: {
     high: 'High Risk', watch: 'Watchlist', healthy: 'Healthy', pending: 'Not assessed',
-    title: 'Retention Risk', score: 'Risk score', scoreHint: 'Scale 0–100. 70 and above is High Risk, 50 and above is Watchlist.',
+    title: 'Retention Risk', score: 'Risk score', scoreHint: 'Scale 0–100%. 70% and above is High Risk, 50% and above is Watchlist.',
   },
   outreach: {
     none: 'Not contacted', contacted: 'Contacted', scheduled: 'Visit scheduled', renewed: 'Renewed', no_response: 'No response',

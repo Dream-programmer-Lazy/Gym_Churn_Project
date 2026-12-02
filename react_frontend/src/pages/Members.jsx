@@ -76,7 +76,7 @@ export default function Members() {
     const header = [t('field.fullName'), t('field.phone'), t('field.age'), `${t('field.plan')} (${t('field.unitMonths')})`,
       `${t('field.monthsLeft')} (${t('field.unitMonths')})`, `${t('field.memberFor')} (${t('field.unitMonths')})`,
       `${t('field.freqTotal')} (${t('field.unitPerWeek')})`, `${t('field.freqNow')} (${t('field.unitPerWeek')})`,
-      `${t('field.addOn')} (${market === 'vn' ? 'VND' : 'USD'})`, t('level.score'), t('level.title'), t('outreach.label')];
+      `${t('field.addOn')} (${market === 'vn' ? 'VND' : 'USD'})`, `${t('level.score')} (%)`, t('level.title'), t('outreach.label')];
     const data = filtered.map((c) => [
       c.fullName, c.actualPhoneNumber || '', c.Age, c.Contract_period, c.Month_to_end_contract, c.Lifetime,
       c.Avg_class_frequency_total, c.Avg_class_frequency_current_month,

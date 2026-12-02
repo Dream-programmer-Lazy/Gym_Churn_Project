@@ -45,7 +45,7 @@ export function RiskScore({ score, level, showBar = true }) {
   if (score === null || score === undefined) return <span className="subtle">–</span>;
   return (
     <span className="risk-score">
-      <span className="num risk-score-value">{score}</span>
+      <span className="num risk-score-value">{score}%</span>
       {showBar && (
         <span className="risk-bar" aria-hidden>
           <span className={cx('risk-bar-fill', `fill-${level}`)} style={{ width: `${Math.max(3, score)}%` }} />
@@ -59,7 +59,7 @@ export function RiskScore({ score, level, showBar = true }) {
 export function ScoreTicks() {
   return (
     <div className="score-ticks num" aria-hidden>
-      {[0, 50, 70, 100].map((v) => <span key={v} style={{ left: `${v}%` }}>{v}</span>)}
+      {[0, 50, 70, 100].map((v) => <span key={v} style={{ left: `${v}%` }}>{v}%</span>)}
     </div>
   );
 }

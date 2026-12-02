@@ -127,7 +127,7 @@ function Sandbox() {
             <div>
               <div className="section-label">{t('level.title')}</div>
               <div className="row" style={{ gap: 12 }}>
-                <span className="lp-score num">{c.score}</span>
+                <span className="lp-score num">{c.score}%</span>
                 <RiskBadge level={c.level} />
               </div>
             </div>
