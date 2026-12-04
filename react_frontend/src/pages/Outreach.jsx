@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Search, TrendingUp } from 'lucide-react';
 import { api, errorText } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { usePrefs } from '../lib/prefs';
 import { useApi } from '../lib/useApi';
+import { useUrlState } from '../lib/useUrlState';
 import { levelOf, mainReasonText, OUTREACH, scoreOf } from '../lib/risk';
 import { fmtNum } from '../lib/format';
 import {
@@ -15,17 +16,19 @@ import {
 import RecalcMarketButton from './RecalcMarketButton';
 
 const PAGE_SIZE = 25;
+const DEFAULTS = { level: 'high', status: 'all', q: '', page: 1 };
 const normalize = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
 
 export default function Outreach() {
   const { t, lang, market } = usePrefs();
   const { isAdmin } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [get, set] = useUrlState(DEFAULTS);
   const care = useApi('/customers/care', { region: market, levels: 'Cao,Trung bình', limit: 500 }, market);
-  const [level, setLevel] = useState('all');
-  const [status, setStatus] = useState('all');
-  const [query, setQuery] = useState('');
-  const [page, setPage] = useState(1);
+  const status = get('status');
+  const query = get('q');
+  const page = Math.max(1, parseInt(get('page'), 10) || 1);
   const [saving, setSaving] = useState(null);
 
   const items = useMemo(() => care.data?.items || [], [care.data]);
@@ -34,6 +37,10 @@ export default function Outreach() {
     high: items.filter((x) => x.risk_level === 'Cao').length,
     watch: items.filter((x) => x.risk_level === 'Trung bình').length,
   }), [items]);
+  // Mặc định chỉ hiện Nguy cơ cao để có danh sách ngắn, làm được trong ngày.
+  // Nếu chưa có ai Nguy cơ cao thì hiện tất cả để không mở ra một trang trống.
+  const rawLevel = get('level');
+  const level = rawLevel === 'high' && care.data && counts.high === 0 ? 'all' : rawLevel;
 
   const filtered = useMemo(() => {
     const q = normalize(query.trim());
@@ -45,7 +52,9 @@ export default function Outreach() {
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const current = Math.min(page, pageCount);
   const rows = filtered.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
-  const resetPage = (fn) => (v) => { fn(v); setPage(1); };
+  const setPage = (p) => set({ page: p });
+  const filterBy = (key) => (v) => set({ [key]: v, page: 1 });
+  const open = (x) => navigate(`/app/members/${x._id}`, { state: { from: location.pathname + location.search, fromLabel: t('nav.outreach') } });
 
   const changeStatus = async (item, next) => {
     setSaving(item._id);
@@ -76,12 +85,12 @@ export default function Outreach() {
 
       <Card padded={false}>
         <div className="table-toolbar">
-          <Segmented size="sm" label={t('level.title')} value={level} onChange={resetPage(setLevel)} options={[
+          <Segmented size="sm" label={t('level.title')} value={level} onChange={filterBy('level')} options={[
             { value: 'all', label: t('common.all'), count: counts.all },
             { value: 'high', label: t('level.high'), count: counts.high },
             { value: 'watch', label: t('level.watch'), count: counts.watch },
           ]} />
-          <Select className="select-sm" value={status} onChange={(e) => resetPage(setStatus)(e.target.value)} aria-label={t('outreach.label')}>
+          <Select className="select-sm" value={status} onChange={(e) => filterBy('status')(e.target.value)} aria-label={t('outreach.label')}>
             <option value="all">{t('outreach.allStatuses')}</option>
             {OUTREACH.map((s) => <option key={s} value={s}>{t(`outreach.${s}`)}</option>)}
           </Select>
@@ -89,7 +98,7 @@ export default function Outreach() {
           <label className="search-input">
             <Search size={14} aria-hidden />
             <span className="sr-only">{t('common.search')}</span>
-            <Input type="search" placeholder={t('common.search')} value={query} onChange={(e) => resetPage(setQuery)(e.target.value)} />
+            <Input type="search" placeholder={t('common.search')} value={query} onChange={(e) => filterBy('q')(e.target.value)} />
           </label>
         </div>
 
@@ -114,7 +123,7 @@ export default function Outreach() {
                   const lv = levelOf(x.risk_level);
                   const reason = mainReasonText({ factor: x.topFactor, legacy: x.mainReason }, market, t, lang);
                   return (
-                    <tr key={x._id} className="is-link" onClick={() => navigate(`/app/members/${x._id}`)}>
+                    <tr key={x._id} className="is-link" onClick={() => open(x)}>
                       <td>
                         <div className="row" style={{ gap: 8 }}>
                           <a href={`/app/members/${x._id}`} className="cell-name" onClick={(e) => { e.preventDefault(); }}>{x.fullName}</a>

@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { api, errorText } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { usePrefs } from '../lib/prefs';
 import { useApi } from '../lib/useApi';
 import { fmtMoney } from '../lib/format';
@@ -9,6 +11,7 @@ import { Button, CopyButton, Dialog, ErrorState, Field, OfferCode, Segmented, Sk
 /** Tạo ưu đãi giữ chân cho 1 hội viên (Quản lý và Nhân viên), trong hạn mức tháng */
 export default function OfferDialog({ open, onClose, customer, onCreated }) {
   const { t, lang } = usePrefs();
+  const { isAdmin } = useAuth();
   const region = customer.region || 'vn';
   const info = useApi('/offers/allowance', { region }, region);
   const [discount, setDiscount] = useState(null);
@@ -24,6 +27,7 @@ export default function OfferDialog({ open, onClose, customer, onCreated }) {
   const step = region === 'vn' ? 1000 : 1;
   const cost = price ? Math.round((price * pct) / 100 / step) * step : 0;
   const money = (v) => fmtMoney(v, d?.currency, lang);
+  const over = !isAdmin && cost > (d?.remaining ?? 0);
 
   const create = async () => {
     setSaving(true);
@@ -60,7 +64,7 @@ export default function OfferDialog({ open, onClose, customer, onCreated }) {
       footer={(
         <>
           <Button onClick={onClose}>{t('common.cancel')}</Button>
-          <Button variant="primary" onClick={create} loading={saving} disabled={!d || !price || cost > (d?.remaining ?? 0)}>{t('offers.singleCreate')}</Button>
+          <Button variant="primary" onClick={create} loading={saving} disabled={!d || !price || over}>{t('offers.singleCreate')}</Button>
         </>
       )}>
       {!d && !info.error && <Skeleton height={14} />}
@@ -79,11 +83,18 @@ export default function OfferDialog({ open, onClose, customer, onCreated }) {
           {price ? (
             <p className="notice">{t('offers.singlePreview', { a: money(price), b: money(price - cost), c: money(cost) })}</p>
           ) : <p className="notice">{t('offers.noPrice')}</p>}
-          <p className={`field-hint${cost > d.remaining ? ' is-over' : ''}`}>
-            {d.budget > 0
-              ? t('offers.allowanceText', { a: money(d.spent), b: money(d.budget), c: money(d.remaining) })
-              : t('offers.allowanceNone')}
-          </p>
+          {isAdmin ? (
+            <p className="field-hint">
+              {t('offers.managerNoLimit')}{' '}
+              <Link to="/app/settings" onClick={onClose}>{t('offers.setAllowance')}</Link>
+            </p>
+          ) : (
+            <p className={`field-hint${over ? ' is-over' : ''}`}>
+              {d.budget > 0
+                ? t('offers.allowanceText', { a: money(d.spent), b: money(d.budget), c: money(d.remaining) })
+                : t('offers.allowanceNoneStaff')}
+            </p>
+          )}
         </div>
       )}
     </Dialog>

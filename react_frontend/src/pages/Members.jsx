@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowDown, ArrowUp, Download, Plus, Search, Upload } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { usePrefs } from '../lib/prefs';
 import { useApi } from '../lib/useApi';
+import { useUrlState } from '../lib/useUrlState';
 import { levelOf, scoreOf } from '../lib/risk';
 import { addOnMoney, fmtDate, fmtNum, fmtRelative, MONEY_SCALE } from '../lib/format';
 import { downloadCsv } from '../lib/member';
@@ -13,6 +14,7 @@ import {
 import MemberForm from './MemberForm';
 
 const PAGE_SIZE = 25;
+const DEFAULTS = { level: 'all', q: '', sort: 'score', dir: 'desc', page: 1 };
 const normalize = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
 
 const SORTERS = {
@@ -28,11 +30,16 @@ export default function Members() {
   const { t, lang, market } = usePrefs();
   const { isAdmin } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [get, set] = useUrlState(DEFAULTS);
   const list = useApi('/customers', { region: market }, market);
-  const [level, setLevel] = useState('all');
-  const [query, setQuery] = useState('');
-  const [sort, setSort] = useState({ key: 'score', dir: 'desc' });
-  const [page, setPage] = useState(1);
+  const level = get('level');
+  const query = get('q');
+  const sortKey = SORTERS[get('sort')] ? get('sort') : 'score';
+  const sortDir = get('dir') === 'asc' ? 'asc' : 'desc';
+  const sort = useMemo(() => ({ key: sortKey, dir: sortDir }), [sortKey, sortDir]);
+  const page = Math.max(1, parseInt(get('page'), 10) || 1);
+  const setPage = (p) => set({ page: p });
   const [adding, setAdding] = useState(false);
 
   const items = useMemo(() => list.data || [], [list.data]);
@@ -60,8 +67,7 @@ export default function Members() {
   const rows = filtered.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
 
   const sortBy = (key) => {
-    setSort((s) => ({ key, dir: s.key === key && s.dir === 'desc' ? 'asc' : 'desc' }));
-    setPage(1);
+    set({ sort: key, dir: sort.key === key && sort.dir === 'desc' ? 'asc' : 'desc', page: 1 });
   };
   const sortHead = (k, children, num) => (
     <th className={num ? 'is-num' : undefined} aria-sort={sort.key === k ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
@@ -100,7 +106,7 @@ export default function Members() {
 
       <Card padded={false}>
         <div className="table-toolbar">
-          <Segmented size="sm" label={t('level.title')} value={level} onChange={(v) => { setLevel(v); setPage(1); }} options={[
+          <Segmented size="sm" label={t('level.title')} value={level} onChange={(v) => set({ level: v, page: 1 })} options={[
             { value: 'all', label: t('common.all'), count: counts.all },
             { value: 'high', label: t('level.high'), count: counts.high },
             { value: 'watch', label: t('level.watch'), count: counts.watch },
@@ -111,7 +117,7 @@ export default function Members() {
           <label className="search-input">
             <Search size={14} aria-hidden />
             <span className="sr-only">{t('common.search')}</span>
-            <Input type="search" placeholder={t('common.search')} value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} />
+            <Input type="search" placeholder={t('common.search')} value={query} onChange={(e) => set({ q: e.target.value, page: 1 })} />
           </label>
         </div>
 
@@ -141,7 +147,7 @@ export default function Members() {
                 {rows.map((c) => {
                   const lv = levelOf(c.prediction?.risk_level);
                   return (
-                    <tr key={c._id} className="is-link" onClick={() => navigate(`/app/members/${c._id}`)}>
+                    <tr key={c._id} className="is-link" onClick={() => navigate(`/app/members/${c._id}`, { state: { from: location.pathname + location.search, fromLabel: t('nav.members') } })}>
                       <td>
                         <a href={`/app/members/${c._id}`} className="cell-name" onClick={(e) => e.preventDefault()}>{c.fullName}</a>
                         <div className="cell-sub num">{c.actualPhoneNumber || t('common.noPhone')}</div>

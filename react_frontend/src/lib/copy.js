@@ -11,7 +11,7 @@
 const vi = {
   brand: { name: 'Power Gym.AI', tagline: 'Phần mềm giữ chân hội viên cho phòng tập' },
   common: {
-    save: 'Lưu', cancel: 'Hủy', close: 'Đóng', back: 'Quay lại', retry: 'Thử lại', edit: 'Sửa', delete: 'Xóa',
+    save: 'Lưu', cancel: 'Hủy', close: 'Đóng', back: 'Quay lại', more: 'Thao tác khác', retry: 'Thử lại', edit: 'Sửa', delete: 'Xóa',
     copy: 'Sao chép', copied: 'Đã sao chép', search: 'Tìm theo tên hoặc số điện thoại', all: 'Tất cả',
     loading: 'Đang tải…', saving: 'Đang lưu…', export: 'Xuất CSV', viewAll: 'Xem tất cả', months: '{n} tháng',
     perWeek: '{n} buổi/tuần', years: '{n} tuổi', noPhone: 'Chưa có số điện thoại', optional: 'Không bắt buộc',
@@ -43,7 +43,7 @@ const vi = {
     eyebrow: 'Phần mềm giữ chân hội viên cho phòng tập',
     title: 'Biết sớm hội viên nào sắp nghỉ tập, và nên làm gì trong tuần này.',
     lead: 'Power Gym.AI đánh giá nguy cơ rời bỏ của từng hội viên từ lịch sử tập luyện và hợp đồng, xếp thành danh sách ưu tiên chăm sóc cho đội ngũ, và gợi ý ưu đãi giữ chân trong ngân sách bạn đặt.',
-    ctaPreview: 'Xem trước sản phẩm', ctaLogin: 'Đăng nhập',
+    ctaPreview: 'Xem trước sản phẩm', openApp: 'Vào ứng dụng', ctaLogin: 'Đăng nhập',
     heroCaption: 'Danh sách ưu tiên chăm sóc, cập nhật mỗi khi có dữ liệu mới.',
     howTitle: 'Ba bước mỗi tuần', howLead: 'Không cần đội ngũ dữ liệu. Phòng tập chỉ cần dữ liệu hội viên đang có.',
     how1Title: 'Nhập dữ liệu hội viên', how1Text: 'Tải lên file CSV từ phần mềm quản lý hiện tại, hoặc thêm từng hội viên.',
@@ -158,6 +158,8 @@ const vi = {
     kindBatch: 'Theo đợt', kindSingle: 'Từng hội viên', logEmpty: 'Chưa cấp mã ưu đãi nào.',
     allowanceTitle: 'Hạn mức tháng cho nhân viên', allowanceText: 'Đã dùng {a} trên {b}. Còn lại {c}.',
     allowanceNone: 'Quản lý chưa đặt hạn mức tháng. Nhân viên chưa thể tự tạo mã.',
+    allowanceNoneStaff: 'Chưa có hạn mức tháng nên bạn chưa thể tự tạo mã. Hãy nhờ quản lý đặt hạn mức trong Cài đặt.',
+    managerNoLimit: 'Mã do quản lý tạo không tính vào hạn mức của nhân viên.', setAllowance: 'Đặt hạn mức cho nhân viên',
     staffNote: 'Để tạo ưu đãi cho một hội viên, mở hồ sơ hội viên từ Danh sách ưu tiên chăm sóc.',
     singleTitle: 'Tạo ưu đãi giữ chân', singleLead: 'Mã dùng một lần cho {name}, áp dụng khi gia hạn gói {p} tháng.',
     singlePreview: 'Giá gia hạn {a}, còn {b} sau ưu đãi. Chi phí cho phòng tập: {c}.',
@@ -225,7 +227,7 @@ const vi = {
 const en = {
   brand: { name: 'Power Gym.AI', tagline: 'Member retention software for gyms' },
   common: {
-    save: 'Save', cancel: 'Cancel', close: 'Close', back: 'Back', retry: 'Retry', edit: 'Edit', delete: 'Delete',
+    save: 'Save', cancel: 'Cancel', close: 'Close', back: 'Back', more: 'More actions', retry: 'Retry', edit: 'Edit', delete: 'Delete',
     copy: 'Copy', copied: 'Copied', search: 'Search by name or phone', all: 'All',
     loading: 'Loading…', saving: 'Saving…', export: 'Export CSV', viewAll: 'View all', months: '{n} months', months_one: '{n} month',
     perWeek: '{n} visits/week', years: '{n} years', noPhone: 'No phone number', optional: 'Optional',
@@ -257,7 +259,7 @@ const en = {
     eyebrow: 'Member retention software for gyms',
     title: 'Know which members are about to quit, and what to do this week.',
     lead: 'Power Gym.AI scores the retention risk of every member from visit history and contract data, turns it into a priority outreach list for your team, and suggests retention offers within the budget you set.',
-    ctaPreview: 'Preview the product', ctaLogin: 'Log in',
+    ctaPreview: 'Preview the product', openApp: 'Open app', ctaLogin: 'Log in',
     heroCaption: 'Priority Outreach, refreshed whenever new data comes in.',
     howTitle: 'Three steps every week', howLead: 'No data team needed. Use the member data your gym already has.',
     how1Title: 'Import member data', how1Text: 'Upload a CSV from your current management software, or add members one by one.',
@@ -372,6 +374,8 @@ const en = {
     kindBatch: 'Batch', kindSingle: 'Single member', logEmpty: 'No offer codes issued yet.',
     allowanceTitle: 'Monthly staff allowance', allowanceText: '{a} used of {b}. {c} remaining.',
     allowanceNone: 'No monthly allowance set by a manager. Staff cannot create codes yet.',
+    allowanceNoneStaff: 'No monthly allowance yet, so you cannot create codes. Ask a manager to set one in Settings.',
+    managerNoLimit: 'Codes created by a manager do not count toward the staff allowance.', setAllowance: 'Set staff allowance',
     staffNote: 'To create an offer for one member, open their profile from Priority Outreach.',
     singleTitle: 'Create Retention Offer', singleLead: 'One-time code for {name}, valid on a {p}-month renewal.',
     singlePreview: 'Renewal price {a}, {b} after discount. Cost to the gym: {c}.',

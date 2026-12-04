@@ -179,6 +179,8 @@ export default function Landing() {
   const { t, lang, setLang } = usePrefs();
   const { user } = useAuth();
   const loginTo = user ? homeFor(user) : '/login';
+  // Đã đăng nhập: mọi nút đều ghi "Vào ứng dụng" thay vì "Đăng nhập"
+  const loginLabel = user ? t('landing.openApp') : t('landing.ctaLogin');
 
   const how = [
     { Icon: Upload, title: 'landing.how1Title', text: 'landing.how1Text' },
@@ -210,7 +212,7 @@ export default function Landing() {
           <div className="lp-nav-right">
             <Segmented size="sm" label={t('common.language')} value={lang} onChange={setLang}
               options={[{ value: 'vi', label: 'VI' }, { value: 'en', label: 'EN' }]} />
-            <Link to={loginTo} className="btn btn-secondary btn-sm">{user ? t('nav.outreachShort') : t('landing.login')}</Link>
+            <Link to={loginTo} className="btn btn-secondary btn-sm">{user ? t('landing.openApp') : t('landing.login')}</Link>
           </div>
         </div>
       </header>
@@ -223,7 +225,7 @@ export default function Landing() {
             <p className="lp-lead">{t('landing.lead')}</p>
             <div className="lp-cta">
               <a href="#preview" className="btn btn-primary btn-lg">{t('landing.ctaPreview')} <ArrowRight size={16} aria-hidden /></a>
-              <Link to={loginTo} className="btn btn-secondary btn-lg">{t('landing.ctaLogin')}</Link>
+              <Link to={loginTo} className="btn btn-secondary btn-lg">{loginLabel}</Link>
             </div>
             <HeroProduct />
           </div>
@@ -291,7 +293,7 @@ export default function Landing() {
               <h2 className="lp-h2">{t('landing.ctaTitle')}</h2>
               <p className="lp-sub">{t('landing.ctaText')}</p>
             </div>
-            <Link to={loginTo} className="btn btn-primary btn-lg">{t('landing.ctaLogin')} <ArrowRight size={16} aria-hidden /></Link>
+            <Link to={loginTo} className="btn btn-primary btn-lg">{loginLabel} <ArrowRight size={16} aria-hidden /></Link>
           </div>
         </section>
       </main>

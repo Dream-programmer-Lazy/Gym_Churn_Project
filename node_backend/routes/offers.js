@@ -243,7 +243,7 @@ router.post('/send', requireAdmin, async (req, res) => {
     }
 });
 
-// --- 2b. TẠO MÃ CHO 1 HỘI VIÊN (nhân viên và Admin), trong hạn mức tháng ---
+// --- 2b. TẠO MÃ CHO 1 HỘI VIÊN: nhân viên trong hạn mức tháng; Admin không giới hạn ---
 router.post('/single', async (req, res) => {
     try {
         const body = req.body || {};
@@ -266,8 +266,10 @@ router.post('/single', async (req, res) => {
         if (!price) throw new AiError(400, `Gói ${c.Contract_period} tháng không có trong bảng giá.`);
 
         const amount = roundMoney(price * discount / 100, region);
-        const allowance = await allowanceOf(region);
-        if (amount > allowance.remaining) {
+        // Quản lý tự duyệt mã của mình: không bị giới hạn bởi hạn mức tháng của nhân viên
+        const isManager = req.user?.role === 'Admin';
+        const allowance = isManager ? null : await allowanceOf(region);
+        if (allowance && amount > allowance.remaining) {
             throw new AiError(400, `Hạn mức ưu đãi tháng này còn ${fmtMoney(allowance.remaining, region)}, không đủ cho mã ${fmtMoney(amount, region)}. `
                 + 'Hãy chọn mức giảm thấp hơn hoặc nhờ quản lý tăng hạn mức.');
         }
@@ -275,7 +277,7 @@ router.post('/single', async (req, res) => {
         const expiresAt = new Date(Date.now() + validDays * 24 * 60 * 60 * 1000);
         const offer = await createOffer({
             c, region, price, amount, finalPrice: price - amount, discount, validDays, expiresAt,
-            batchId: `single-${Date.now()}`, sentBy: req.user?.fullName || 'Nhân viên', kind: 'single',
+            batchId: `single-${Date.now()}`, sentBy: req.user?.fullName || 'Nhân viên', kind: isManager ? 'manager' : 'single',
         });
         res.status(201).json({ message: `Đã tạo mã ${offer.code} cho ${c.fullName}.`, offer });
     } catch (error) {

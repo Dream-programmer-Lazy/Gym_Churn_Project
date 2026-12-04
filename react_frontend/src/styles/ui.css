@@ -110,6 +110,8 @@
 .field-label { font-size: var(--fs-13); font-weight: 500; color: var(--text); display: flex; gap: 8px; align-items: baseline; }
 .field-optional { font-weight: 400; color: var(--text-3); font-size: var(--fs-12); }
 .field-hint { font-size: var(--fs-12); color: var(--text-3); }
+.field-hint a { color: var(--accent-text); font-weight: 500; }
+.field-hint a:hover { text-decoration: underline; }
 .field-error { font-size: var(--fs-12); color: var(--high-text); }
 
 .input, .select, .textarea {
@@ -409,5 +411,8 @@
 .menu-item:hover { background: var(--surface-2); }
 .menu-item svg { color: var(--text-2); }
 .menu-item.is-danger, .menu-item.is-danger svg { color: var(--high-text); }
+.menu-anchor { position: relative; }
+.menu-popover { top: calc(100% + 6px); right: 0; min-width: 180px; }
+.btn-icon-only { padding-left: 0; padding-right: 0; width: 32px; justify-content: center; }
 .menu-sep { height: 1px; background: var(--border); margin: 4px 0; }
 .menu-label { padding: 6px 8px 4px; font-size: 11px; color: var(--text-3); font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; }

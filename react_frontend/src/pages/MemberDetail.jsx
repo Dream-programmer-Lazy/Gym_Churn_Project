@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { AlertTriangle, ArrowLeft, Gift, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import { api, errorText } from '../lib/api';
@@ -9,7 +9,7 @@ import { useApi } from '../lib/useApi';
 import { actionsFor, factorText, flagText, levelOf, scoreOf } from '../lib/risk';
 import { addOnMoney, fmtDate, fmtDateTime, fmtMoney, fmtNum, fmtRelative } from '../lib/format';
 import {
-  Button, Card, ConfirmDialog, CopyButton, EmptyState, ErrorState, Field, OfferCode, OutreachPill, OutreachSelect, RiskBadge,
+  Button, Card, ConfirmDialog, CopyButton, EmptyState, ErrorState, Field, MoreMenu, OfferCode, OutreachPill, OutreachSelect, RiskBadge,
   Skeleton, Textarea,
   ScoreTicks,
 } from '../ui';
@@ -195,6 +195,10 @@ export default function MemberDetail() {
   const { t, lang } = usePrefs();
   const { isAdmin } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  // Quay lại đúng danh sách (kèm bộ lọc, trang) mà người dùng mở hồ sơ này từ đó
+  const from = typeof location.state?.from === 'string' && location.state.from.startsWith('/app/') ? location.state.from : '/app/members';
+  const fromLabel = location.state?.fromLabel || t('member.back');
   const detail = useApi(`/customers/${id}`, undefined, id);
   const [editing, setEditing] = useState(false);
   const [offering, setOffering] = useState(false);
@@ -220,14 +224,14 @@ export default function MemberDetail() {
     try {
       await api.delete(`/customers/${id}`);
       toast.success(t('member.deleted'));
-      navigate('/app/members', { replace: true });
+      navigate(from, { replace: true });
     } catch (err) {
       if (!err.sessionExpired) toast.error(errorText(err, t));
       setBusy('');
     }
   };
 
-  const back = <Link to="/app/members" className="back-link"><ArrowLeft size={14} aria-hidden /> {t('member.back')}</Link>;
+  const back = <Link to={from} className="back-link"><ArrowLeft size={14} aria-hidden /> {fromLabel}</Link>;
 
   if (detail.error && !c) return <>{back}<ErrorState message={detail.error} onRetry={detail.reload} /></>;
   if (!c) return <>{back}<div className="stack"><Skeleton width={240} height={24} /><Skeleton height={160} /></div></>;
@@ -254,7 +258,7 @@ export default function MemberDetail() {
           <Button variant="primary" icon={Gift} onClick={() => setOffering(true)} disabled={!canOffer} title={canOffer ? undefined : t('offers.staffCannot')}>
             {t('member.createOffer')}
           </Button>
-          {isAdmin && <Button variant="danger-ghost" icon={Trash2} onClick={() => setDeleting(true)} aria-label={t('common.delete')}>{t('common.delete')}</Button>}
+          {isAdmin && <MoreMenu label={t('common.more')} items={[{ label: t('common.delete'), icon: Trash2, danger: true, onClick: () => setDeleting(true) }]} />}
         </div>
       </div>
 

@@ -4,7 +4,7 @@
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertCircle, Check, ChevronLeft, ChevronRight, Copy, Inbox, Loader2, X } from 'lucide-react';
+import { AlertCircle, Check, ChevronLeft, ChevronRight, Copy, Inbox, Loader2, MoreHorizontal, X } from 'lucide-react';
 import { useT } from '../lib/prefs';
 import { OUTREACH } from '../lib/risk';
 
@@ -26,6 +26,40 @@ export function IconButton({ icon: Icon, label, size = 16, className, ...rest })
     <button className={cx('icon-btn', className)} aria-label={label} title={label} {...rest}>
       <Icon size={size} aria-hidden />
     </button>
+  );
+}
+
+/** Nút "…" mở menu phụ cho các thao tác ít dùng hoặc nguy hiểm (vd. Xóa). items: [{ label, icon, onClick, danger }] */
+export function MoreMenu({ label, items }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [open]);
+
+  return (
+    <div className="menu-anchor" ref={ref}>
+      <button className="btn btn-secondary btn-md btn-icon-only" aria-label={label} title={label}
+        aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <MoreHorizontal size={16} aria-hidden />
+      </button>
+      {open && (
+        <div className="popover menu-popover" role="menu">
+          {items.map(({ label: text, icon: Icon, onClick, danger }) => (
+            <button key={text} className={cx('menu-item', danger && 'is-danger')} role="menuitem"
+              onClick={() => { setOpen(false); onClick(); }}>
+              {Icon && <Icon size={15} aria-hidden />}{text}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 

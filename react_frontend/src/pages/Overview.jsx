@@ -121,8 +121,8 @@ export default function Overview() {
                 const level = levelOf(it.risk_level);
                 return (
                   <li key={it._id} className="list-item is-link" role="link" tabIndex={0} style={{ cursor: 'pointer' }}
-                    onClick={() => navigate(`/app/members/${it._id}`)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/app/members/${it._id}`); }}>
+                    onClick={() => navigate(`/app/members/${it._id}`, { state: { from: '/app/overview', fromLabel: t('nav.overview') } })}
+                    onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/app/members/${it._id}`, { state: { from: '/app/overview', fromLabel: t('nav.overview') } }); }}>
                     <div className="list-main">
                       <div className="cell-name">{it.fullName}</div>
                       <div className="cell-sub">{mainReasonText({ factor: it.topFactor, legacy: it.mainReason }, market, t, lang)}</div>

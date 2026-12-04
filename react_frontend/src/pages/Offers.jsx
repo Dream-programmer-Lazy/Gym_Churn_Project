@@ -138,7 +138,7 @@ function Batch() {
                 return (
                   <tr key={x._id} className={picked.has(x._id) ? 'is-selected' : undefined}>
                     <td><input type="checkbox" className="checkbox" checked={picked.has(x._id)} disabled={disabled} onChange={() => toggle(x._id)} aria-label={x.fullName} /></td>
-                    <td><Link to={`/app/members/${x._id}`} className="cell-name">{x.fullName}</Link><div className="cell-sub num">{x.actualPhoneNumber || t('common.noPhone')}</div></td>
+                    <td><Link to={`/app/members/${x._id}`} state={{ from: '/app/offers', fromLabel: t('nav.offers') }} className="cell-name">{x.fullName}</Link><div className="cell-sub num">{x.actualPhoneNumber || t('common.noPhone')}</div></td>
                     <td><div className="row" style={{ gap: 10, flexWrap: 'nowrap' }}><RiskBadge level={lv} size="sm" /><RiskScore score={scoreOf(x.probability_percent)} level={lv} /></div></td>
                     <td className="cell-reason">{mainReasonText({ factor: x.topFactor, legacy: x.mainReason }, market, t, lang)}</td>
                     <td className="is-num num">{t('common.months', { n: x.Contract_period })}</td>
@@ -190,7 +190,7 @@ function Log() {
   const exportLog = () => downloadCsv(`power-gym-offer-log-${market}.csv`,
     [t('offers.colDate'), t('offers.colMember'), t('offers.colCode'), t('offers.colDiscount'), t('offers.colCost'), t('offers.colExpires'), t('offers.colBy'), t('offers.colKind')],
     items.map((o) => [fmtDate(o.createdAt, lang), o.fullName, o.code, `${o.discount_percent}%`, o.discount_amount, fmtDate(o.expires_at, lang), o.sent_by || '',
-      o.kind === 'single' ? t('offers.kindSingle') : t('offers.kindBatch')]));
+      o.kind === 'batch' || !o.kind ? t('offers.kindBatch') : t('offers.kindSingle')]));
 
   if (log.error && !log.data) return <ErrorState message={log.error} onRetry={log.reload} />;
   return (
@@ -218,8 +218,8 @@ function Log() {
                 <tr key={o._id}>
                   <td className="muted num">{fmtDate(o.createdAt, lang)}</td>
                   <td>
-                    <Link to={`/app/members/${o.customer}`} className="cell-name">{o.fullName}</Link>
-                    <div className="cell-sub">{o.kind === 'single' ? t('offers.kindSingle') : t('offers.kindBatch')}</div>
+                    <Link to={`/app/members/${o.customer}`} state={{ from: '/app/offers', fromLabel: t('nav.offers') }} className="cell-name">{o.fullName}</Link>
+                    <div className="cell-sub">{o.kind === 'batch' || !o.kind ? t('offers.kindBatch') : t('offers.kindSingle')}</div>
                   </td>
                   <td><OfferCode code={o.code} /></td>
                   <td className="is-num num">{o.discount_percent}%</td>
