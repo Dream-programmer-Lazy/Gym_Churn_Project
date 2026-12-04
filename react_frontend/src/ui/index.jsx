@@ -4,7 +4,7 @@
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertCircle, Check, ChevronLeft, ChevronRight, Copy, Inbox, Loader2, MoreHorizontal, X } from 'lucide-react';
+import { AlertCircle, Check, ChevronLeft, ChevronRight, Copy, Inbox, Loader2, MoreHorizontal, Search, X } from 'lucide-react';
 import { useT } from '../lib/prefs';
 import { OUTREACH } from '../lib/risk';
 
@@ -33,33 +33,95 @@ export function IconButton({ icon: Icon, label, size = 16, className, ...rest })
 export function MoreMenu({ label, items }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
+  const triggerRef = useRef(null);
+
+  const close = (refocus) => {
+    setOpen(false);
+    if (refocus) triggerRef.current?.focus();
+  };
 
   useEffect(() => {
     if (!open) return undefined;
+    // Mở menu thì đưa con trỏ bàn phím vào mục đầu tiên
+    ref.current?.querySelector('[role="menuitem"]')?.focus();
     const onDown = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
-    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+    // Esc đóng menu dù con trỏ bàn phím đang ở đâu, rồi trả con trỏ về nút "…"
+    const onKey = (e) => { if (e.key === 'Escape') { setOpen(false); triggerRef.current?.focus(); } };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
   }, [open]);
 
+  const onMenuKey = (e) => {
+    const list = [...ref.current.querySelectorAll('[role="menuitem"]')];
+    const i = list.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); list[(i + 1) % list.length]?.focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); list[(i - 1 + list.length) % list.length]?.focus(); }
+    else if (e.key === 'Home') { e.preventDefault(); list[0]?.focus(); }
+    else if (e.key === 'End') { e.preventDefault(); list[list.length - 1]?.focus(); }
+    else if (e.key === 'Tab') close(false);
+  };
+
   return (
     <div className="menu-anchor" ref={ref}>
-      <button className="btn btn-secondary btn-md btn-icon-only" aria-label={label} title={label}
-        aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button ref={triggerRef} className="btn btn-secondary btn-md btn-icon-only" aria-label={label} title={label}
+        aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}
+        onKeyDown={(e) => { if (e.key === 'ArrowDown' && !open) { e.preventDefault(); setOpen(true); } }}>
         <MoreHorizontal size={16} aria-hidden />
       </button>
       {open && (
-        <div className="popover menu-popover" role="menu">
+        <div className="popover menu-popover" role="menu" aria-label={label} onKeyDown={onMenuKey}>
           {items.map(({ label: text, icon: Icon, onClick, danger }) => (
-            <button key={text} className={cx('menu-item', danger && 'is-danger')} role="menuitem"
-              onClick={() => { setOpen(false); onClick(); }}>
+            <button key={text} className={cx('menu-item', danger && 'is-danger')} role="menuitem" tabIndex={-1}
+              onClick={() => { close(true); onClick(); }}>
               {Icon && <Icon size={15} aria-hidden />}{text}
             </button>
           ))}
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Ô tìm kiếm có kính lúp. Chữ đang gõ giữ trong state riêng để gõ tiếng Việt (Telex/VNI) không mất ký tự;
+ * chỉ báo ra ngoài (vd. ghi lên URL) sau khi ngừng gõ `delay` ms, hoặc ngay khi nhấn Enter / rời ô.
+ * Rời ô luôn xảy ra trước khi bấm sang trang khác, nên chữ vừa gõ không bị mất khi chuyển trang.
+ */
+export function SearchBox({ value, onChange, placeholder, delay = 300 }) {
+  const [text, setText] = useState(value);
+  const [seen, setSeen] = useState(value);
+  const [sent, setSent] = useState(value);
+
+  // Giá trị bên ngoài đổi mà không phải do ô này gửi (vd. bấm Quay lại, Xóa bộ lọc) -> hiển thị theo
+  if (value !== seen) {
+    setSeen(value);
+    if (value !== sent) { setText(value); setSent(value); }
+  }
+
+  // Giữ onChange mới nhất trong ref để trang cha vẽ lại không làm bộ đếm chạy lại từ đầu
+  const onChangeRef = useRef(onChange);
+  useEffect(() => { onChangeRef.current = onChange; });
+
+  const commit = (v) => {
+    if (v === sent) return;
+    setSent(v);
+    onChangeRef.current(v);
+  };
+
+  useEffect(() => {
+    if (text === sent) return undefined;
+    const id = setTimeout(() => { setSent(text); onChangeRef.current(text); }, delay);
+    return () => clearTimeout(id);
+  }, [text, sent, delay]);
+
+  return (
+    <label className="search-input">
+      <Search size={14} aria-hidden />
+      <span className="sr-only">{placeholder}</span>
+      <Input type="search" placeholder={placeholder} value={text} onChange={(e) => setText(e.target.value)}
+        onBlur={() => commit(text)} onKeyDown={(e) => { if (e.key === 'Enter') commit(text); }} />
+    </label>
   );
 }
 

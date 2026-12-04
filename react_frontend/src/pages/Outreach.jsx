@@ -1,29 +1,32 @@
 import { useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Search, TrendingUp } from 'lucide-react';
+import { TrendingUp } from 'lucide-react';
 import { api, errorText } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { usePrefs } from '../lib/prefs';
 import { useApi } from '../lib/useApi';
+import { onRowLinkClick } from '../lib/rowLink';
 import { useUrlState } from '../lib/useUrlState';
 import { levelOf, mainReasonText, OUTREACH, scoreOf } from '../lib/risk';
 import { fmtNum } from '../lib/format';
 import {
-  Card, EmptyState, ErrorState, Input, OutreachSelect, PageHeader, Pagination, RiskBadge, RiskScore, Segmented, Select,
+  Card, EmptyState, ErrorState, OutreachSelect, PageHeader, Pagination, RiskBadge, RiskScore, SearchBox, Segmented, Select,
   TableSkeleton, Tag,
 } from '../ui';
 import RecalcMarketButton from './RecalcMarketButton';
 
 const PAGE_SIZE = 25;
-const DEFAULTS = { level: 'high', status: 'all', q: '', page: 1 };
+// Đọc từ window.location: URL đã đổi ngay khi ô tìm kiếm vừa ghi (lúc rời ô), còn location của router cập nhật trễ một nhịp
+const currentUrl = () => window.location.pathname + window.location.search;
+// level '' = tự chọn: Nguy cơ cao, hoặc Tất cả nếu chưa có ai Nguy cơ cao
+const DEFAULTS = { level: '', status: 'all', q: '', page: 1 };
 const normalize = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
 
 export default function Outreach() {
   const { t, lang, market } = usePrefs();
   const { isAdmin } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
   const [get, set] = useUrlState(DEFAULTS);
   const care = useApi('/customers/care', { region: market, levels: 'Cao,Trung bình', limit: 500 }, market);
   const status = get('status');
@@ -39,8 +42,8 @@ export default function Outreach() {
   }), [items]);
   // Mặc định chỉ hiện Nguy cơ cao để có danh sách ngắn, làm được trong ngày.
   // Nếu chưa có ai Nguy cơ cao thì hiện tất cả để không mở ra một trang trống.
-  const rawLevel = get('level');
-  const level = rawLevel === 'high' && care.data && counts.high === 0 ? 'all' : rawLevel;
+  // Người dùng tự bấm chọn thì luôn giữ đúng lựa chọn đó (ghi rõ trên URL).
+  const level = get('level') || (care.data && counts.high === 0 ? 'all' : 'high');
 
   const filtered = useMemo(() => {
     const q = normalize(query.trim());
@@ -54,7 +57,7 @@ export default function Outreach() {
   const rows = filtered.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
   const setPage = (p) => set({ page: p });
   const filterBy = (key) => (v) => set({ [key]: v, page: 1 });
-  const open = (x) => navigate(`/app/members/${x._id}`, { state: { from: location.pathname + location.search, fromLabel: t('nav.outreach') } });
+  const open = (x) => navigate(`/app/members/${x._id}`, { state: { from: currentUrl(), fromKey: 'nav.outreach' } });
 
   const changeStatus = async (item, next) => {
     setSaving(item._id);
@@ -95,11 +98,7 @@ export default function Outreach() {
             {OUTREACH.map((s) => <option key={s} value={s}>{t(`outreach.${s}`)}</option>)}
           </Select>
           <span className="spacer" />
-          <label className="search-input">
-            <Search size={14} aria-hidden />
-            <span className="sr-only">{t('common.search')}</span>
-            <Input type="search" placeholder={t('common.search')} value={query} onChange={(e) => filterBy('q')(e.target.value)} />
-          </label>
+          <SearchBox placeholder={t('common.search')} value={query} onChange={filterBy('q')} />
         </div>
 
         {care.error && !care.data && <div className="card-body"><ErrorState message={care.error} onRetry={care.reload} /></div>}
@@ -126,7 +125,7 @@ export default function Outreach() {
                     <tr key={x._id} className="is-link" onClick={() => open(x)}>
                       <td>
                         <div className="row" style={{ gap: 8 }}>
-                          <a href={`/app/members/${x._id}`} className="cell-name" onClick={(e) => { e.preventDefault(); }}>{x.fullName}</a>
+                          <a href={`/app/members/${x._id}`} className="cell-name" onClick={onRowLinkClick}>{x.fullName}</a>
                           {x.newlyHigh && <Tag tone="high"><TrendingUp size={11} aria-hidden />{t('outreachPage.newBadge')}</Tag>}
                         </div>
                         <div className="cell-sub num">{x.actualPhoneNumber || t('common.noPhone')}</div>

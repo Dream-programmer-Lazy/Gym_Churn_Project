@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Upload } from 'lucide-react';
 import { usePrefs } from '../lib/prefs';
 import { useApi } from '../lib/useApi';
+import { onRowLinkClick } from '../lib/rowLink';
 import { currencyOf, fmtInt, fmtMoney, fmtPct } from '../lib/format';
 import { levelOf, mainReasonText, OUTREACH, scoreOf } from '../lib/risk';
 import {
@@ -111,7 +112,7 @@ export default function Overview() {
 
       <div className="grid-main">
         <Card title={t('overview.topTitle')} padded={false}
-          actions={<Link to="/app/outreach" className="btn btn-ghost btn-sm">{t('common.viewAll')} <ArrowRight size={14} aria-hidden /></Link>}>
+          actions={<Link to="/app/outreach" className="btn btn-ghost btn-sm">{t('overview.openOutreach')} <ArrowRight size={14} aria-hidden /></Link>}>
           {care.error && <div className="card-body"><ErrorState message={care.error} onRetry={care.reload} /></div>}
           {!care.error && !care.data && <div className="card-body"><Skeleton height={14} /></div>}
           {care.data && topItems.length === 0 && <EmptyState title={t('overview.topEmpty')} />}
@@ -120,11 +121,11 @@ export default function Overview() {
               {topItems.map((it) => {
                 const level = levelOf(it.risk_level);
                 return (
-                  <li key={it._id} className="list-item is-link" role="link" tabIndex={0} style={{ cursor: 'pointer' }}
-                    onClick={() => navigate(`/app/members/${it._id}`, { state: { from: '/app/overview', fromLabel: t('nav.overview') } })}
-                    onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/app/members/${it._id}`, { state: { from: '/app/overview', fromLabel: t('nav.overview') } }); }}>
+                  // Cả dòng bấm được; tên là link thật để Tab tới được và Ctrl+click mở tab mới
+                  <li key={it._id} className="list-item is-link" style={{ cursor: 'pointer' }}
+                    onClick={() => navigate(`/app/members/${it._id}`, { state: { from: '/app/overview', fromKey: 'nav.overview' } })}>
                     <div className="list-main">
-                      <div className="cell-name">{it.fullName}</div>
+                      <a href={`/app/members/${it._id}`} className="cell-name" onClick={onRowLinkClick}>{it.fullName}</a>
                       <div className="cell-sub">{mainReasonText({ factor: it.topFactor, legacy: it.mainReason }, market, t, lang)}</div>
                     </div>
                     <RiskBadge level={level} size="sm" />

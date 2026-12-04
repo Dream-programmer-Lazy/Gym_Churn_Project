@@ -1,19 +1,22 @@
 import { useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowDown, ArrowUp, Download, Plus, Search, Upload } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowDown, ArrowUp, Download, Plus, Upload } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { usePrefs } from '../lib/prefs';
 import { useApi } from '../lib/useApi';
+import { onRowLinkClick } from '../lib/rowLink';
 import { useUrlState } from '../lib/useUrlState';
 import { levelOf, scoreOf } from '../lib/risk';
 import { addOnMoney, fmtDate, fmtNum, fmtRelative, MONEY_SCALE } from '../lib/format';
 import { downloadCsv } from '../lib/member';
 import {
-  Button, Card, EmptyState, ErrorState, Input, PageHeader, Pagination, RiskBadge, RiskScore, Segmented, TableSkeleton,
+  Button, Card, EmptyState, ErrorState, PageHeader, Pagination, RiskBadge, RiskScore, SearchBox, Segmented, TableSkeleton,
 } from '../ui';
 import MemberForm from './MemberForm';
 
 const PAGE_SIZE = 25;
+// Đọc từ window.location: URL đã đổi ngay khi ô tìm kiếm vừa ghi (lúc rời ô), còn location của router cập nhật trễ một nhịp
+const currentUrl = () => window.location.pathname + window.location.search;
 const DEFAULTS = { level: 'all', q: '', sort: 'score', dir: 'desc', page: 1 };
 const normalize = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
 
@@ -30,12 +33,11 @@ export default function Members() {
   const { t, lang, market } = usePrefs();
   const { isAdmin } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
   const [get, set] = useUrlState(DEFAULTS);
   const list = useApi('/customers', { region: market }, market);
   const level = get('level');
   const query = get('q');
-  const sortKey = SORTERS[get('sort')] ? get('sort') : 'score';
+  const sortKey = Object.hasOwn(SORTERS, get('sort')) ? get('sort') : 'score';
   const sortDir = get('dir') === 'asc' ? 'asc' : 'desc';
   const sort = useMemo(() => ({ key: sortKey, dir: sortDir }), [sortKey, sortDir]);
   const page = Math.max(1, parseInt(get('page'), 10) || 1);
@@ -114,11 +116,7 @@ export default function Members() {
             ...(counts.pending ? [{ value: 'pending', label: t('level.pending'), count: counts.pending }] : []),
           ]} />
           <span className="spacer" />
-          <label className="search-input">
-            <Search size={14} aria-hidden />
-            <span className="sr-only">{t('common.search')}</span>
-            <Input type="search" placeholder={t('common.search')} value={query} onChange={(e) => set({ q: e.target.value, page: 1 })} />
-          </label>
+          <SearchBox placeholder={t('common.search')} value={query} onChange={(v) => set({ q: v, page: 1 })} />
         </div>
 
         {list.error && !list.data && <div className="card-body"><ErrorState message={list.error} onRetry={list.reload} /></div>}
@@ -147,9 +145,9 @@ export default function Members() {
                 {rows.map((c) => {
                   const lv = levelOf(c.prediction?.risk_level);
                   return (
-                    <tr key={c._id} className="is-link" onClick={() => navigate(`/app/members/${c._id}`, { state: { from: location.pathname + location.search, fromLabel: t('nav.members') } })}>
+                    <tr key={c._id} className="is-link" onClick={() => navigate(`/app/members/${c._id}`, { state: { from: currentUrl(), fromKey: 'nav.members' } })}>
                       <td>
-                        <a href={`/app/members/${c._id}`} className="cell-name" onClick={(e) => e.preventDefault()}>{c.fullName}</a>
+                        <a href={`/app/members/${c._id}`} className="cell-name" onClick={onRowLinkClick}>{c.fullName}</a>
                         <div className="cell-sub num">{c.actualPhoneNumber || t('common.noPhone')}</div>
                       </td>
                       <td><div className="row" style={{ gap: 10, flexWrap: 'nowrap' }}><RiskBadge level={lv} size="sm" /><RiskScore score={scoreOf(c.prediction?.probability_percent)} level={lv} /></div></td>

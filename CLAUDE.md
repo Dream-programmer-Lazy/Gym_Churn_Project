@@ -51,5 +51,27 @@ Cách chạy cả ba và các lỗi hay gặp: xem skill `run-app`.
 
 ## Kiểm tra trước khi báo xong
 
-- Chạy trong `react_frontend`: `npm run lint` và `npm run build`.
-- Với thay đổi giao diện, mở trên trình duyệt để xem. Dùng skill `ux-review` cho các thay đổi lớn.
+Không báo xong việc nào khi chưa qua bước 2 (Tự kiểm tra) và bước 3 (Tự review) trong mục Quy trình làm việc ngay dưới đây.
+
+## Quy trình làm việc
+
+Mỗi việc được giao đi theo 5 bước:
+
+1. **Làm**:
+   - Làm hết phần việc được giao.
+   - Không dừng giữa chừng để hỏi những chuyện tự quyết được bằng code, quy tắc trong file này hoặc lựa chọn hợp lý. Chỉ hỏi khi thật sự cần người dùng quyết.
+2. **Tự kiểm tra**:
+   - Trong `react_frontend` chạy `npm run lint` và `npm run build`.
+   - Dùng skill `run-app` mở app và tự bấm thử phần vừa làm. Chỉ xem, không ghi vào dữ liệu Atlas thật (xem mục An toàn dữ liệu).
+3. **Tự review**:
+   - Chạy `/code-review` để tìm lỗi logic.
+   - Nếu có đổi giao diện: dùng skill `ux-review`, và soát chữ theo skill `ui-polish`.
+   - Đọc lại toàn bộ diff với góc nhìn của người không viết ra nó.
+4. **Báo cáo rồi dừng, chưa sửa.** Báo cáo gồm:
+   - Đã làm gì, ngắn gọn, theo từng file hoặc màn hình.
+   - Đã kiểm tra được gì và chưa kiểm tra được gì.
+   - Các lỗi tự tìm ra, xếp theo P0 (chặn việc hoặc sai), P1 (làm chậm hoặc gây nhầm), P2 (thẩm mỹ). Mỗi lỗi ghi vị trí và cách tái hiện.
+   - Đề xuất sửa cho từng lỗi.
+
+   Sau đó chờ người dùng duyệt lỗi nào thì mới sửa lỗi đó.
+5. **Ngoại lệ**: lỗi lint, lỗi build và lỗi gõ nhầm rõ ràng thì tự sửa luôn, nhưng vẫn ghi trong báo cáo.

@@ -198,7 +198,8 @@ export default function MemberDetail() {
   const location = useLocation();
   // Quay lại đúng danh sách (kèm bộ lọc, trang) mà người dùng mở hồ sơ này từ đó
   const from = typeof location.state?.from === 'string' && location.state.from.startsWith('/app/') ? location.state.from : '/app/members';
-  const fromLabel = location.state?.fromLabel || t('member.back');
+  const fromKey = String(location.state?.fromKey || '');
+  const fromLabel = fromKey.startsWith('nav.') ? t(fromKey) : t('member.back');
   const detail = useApi(`/customers/${id}`, undefined, id);
   const [editing, setEditing] = useState(false);
   const [offering, setOffering] = useState(false);

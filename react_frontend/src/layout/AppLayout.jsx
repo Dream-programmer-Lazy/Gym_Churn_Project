@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import {
   ChevronsUpDown, Gift, LayoutDashboard, ListChecks, LogOut, Menu, Moon, Settings, Sun, Upload, Users,
 } from 'lucide-react';
@@ -20,12 +20,13 @@ const ADMIN_NAV = [
   { to: '/app/settings', key: 'nav.settings', Icon: Settings },
 ];
 
-function NavItem({ to, label, Icon, onNavigate }) {
+function NavItem({ to, label, Icon, onNavigate, section }) {
+  const active = section.startsWith(to);
   return (
-    <NavLink to={to} className="nav-item" onClick={onNavigate}>
+    <Link to={to} className={active ? 'nav-item active' : 'nav-item'} aria-current={active ? 'page' : undefined} onClick={onNavigate}>
       <Icon size={16} aria-hidden />
       <span>{label}</span>
-    </NavLink>
+    </Link>
   );
 }
 
@@ -85,7 +86,11 @@ export default function AppLayout() {
   const [navOpen, setNavOpen] = useState(false);
   const location = useLocation();
   const all = [...CARE_NAV, ...ADMIN_NAV];
-  const current = all.find((n) => location.pathname.startsWith(n.to));
+  // Hồ sơ hội viên thuộc về danh sách đã mở nó (Ưu tiên chăm sóc, Ưu đãi…), không mặc định là Hội viên
+  const from = location.state?.from;
+  const section = location.pathname.startsWith('/app/members/') && typeof from === 'string' && from.startsWith('/app/')
+    ? from.split('?')[0] : location.pathname;
+  const current = all.find((n) => section.startsWith(n.to));
   const closeNav = () => setNavOpen(false);
 
   return (
@@ -95,17 +100,17 @@ export default function AppLayout() {
         <nav className="sidebar-nav" aria-label={t('brand.name')}>
           {isAdmin && (
             <div className="nav-group">
-              <NavItem to="/app/overview" label={t('nav.overview')} Icon={LayoutDashboard} onNavigate={closeNav} />
+              <NavItem to="/app/overview" label={t('nav.overview')} Icon={LayoutDashboard} onNavigate={closeNav} section={section} />
             </div>
           )}
           <div className="nav-group">
             <div className="nav-group-title">{t('nav.groupCare')}</div>
-            {CARE_NAV.map((n) => <NavItem key={n.to} to={n.to} label={t(n.key)} Icon={n.Icon} onNavigate={closeNav} />)}
+            {CARE_NAV.map((n) => <NavItem key={n.to} to={n.to} label={t(n.key)} Icon={n.Icon} onNavigate={closeNav} section={section} />)}
           </div>
           {isAdmin && (
             <div className="nav-group">
               <div className="nav-group-title">{t('nav.groupAdmin')}</div>
-              {ADMIN_NAV.slice(1).map((n) => <NavItem key={n.to} to={n.to} label={t(n.key)} Icon={n.Icon} onNavigate={closeNav} />)}
+              {ADMIN_NAV.slice(1).map((n) => <NavItem key={n.to} to={n.to} label={t(n.key)} Icon={n.Icon} onNavigate={closeNav} section={section} />)}
             </div>
           )}
         </nav>

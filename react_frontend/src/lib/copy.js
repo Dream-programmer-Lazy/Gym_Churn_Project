@@ -13,7 +13,7 @@ const vi = {
   common: {
     save: 'Lưu', cancel: 'Hủy', close: 'Đóng', back: 'Quay lại', more: 'Thao tác khác', retry: 'Thử lại', edit: 'Sửa', delete: 'Xóa',
     copy: 'Sao chép', copied: 'Đã sao chép', search: 'Tìm theo tên hoặc số điện thoại', all: 'Tất cả',
-    loading: 'Đang tải…', saving: 'Đang lưu…', export: 'Xuất CSV', viewAll: 'Xem tất cả', months: '{n} tháng',
+    loading: 'Đang tải…', saving: 'Đang lưu…', export: 'Xuất CSV', months: '{n} tháng',
     perWeek: '{n} buổi/tuần', years: '{n} tuổi', noPhone: 'Chưa có số điện thoại', optional: 'Không bắt buộc',
     loadError: 'Không tải được dữ liệu.', networkError: 'Không kết nối được máy chủ. Vui lòng thử lại sau ít phút.',
     noPermission: 'Bạn không có quyền thực hiện thao tác này.', page: 'Trang {p}/{n}', prev: 'Trang trước', next: 'Trang sau',
@@ -32,7 +32,7 @@ const vi = {
   role: { Admin: 'Quản lý', Staff: 'Nhân viên' },
   nav: {
     groupCare: 'Chăm sóc', groupAdmin: 'Quản trị',
-    overview: 'Tổng quan', outreach: 'Danh sách ưu tiên chăm sóc', outreachShort: 'Ưu tiên chăm sóc',
+    overview: 'Tổng quan', outreach: 'Danh sách ưu tiên chăm sóc',
     members: 'Hội viên', offers: 'Ưu đãi giữ chân', import: 'Nhập dữ liệu', settings: 'Cài đặt', logout: 'Đăng xuất',
     account: 'Tài khoản',
   },
@@ -90,7 +90,7 @@ const vi = {
     coverage: 'Đã liên hệ {p}', coverageHint: '{a} trên {b} hội viên Nguy cơ cao đã được liên hệ ít nhất một lần.',
     resultTitle: 'Hiệu quả giữ chân, 30 ngày gần nhất',
     renewed: 'Gia hạn sau chăm sóc', offersIssued: 'Mã ưu đãi đã cấp', offersCost: 'Chi phí ưu đãi',
-    topTitle: 'Cần liên hệ trước', topEmpty: 'Không có hội viên Nguy cơ cao nào chưa được liên hệ.',
+    topTitle: 'Cần liên hệ trước', openOutreach: 'Mở danh sách ưu tiên', topEmpty: 'Không có hội viên Nguy cơ cao nào chưa được liên hệ.',
     compareTitle: 'So sánh thị trường', members: 'Hội viên', share: 'Tỷ lệ nguy cơ cao',
     emptyTitle: 'Chưa có hội viên nào', emptyText: 'Nhập dữ liệu từ file CSV để bắt đầu đánh giá nguy cơ.',
   },
@@ -229,7 +229,7 @@ const en = {
   common: {
     save: 'Save', cancel: 'Cancel', close: 'Close', back: 'Back', more: 'More actions', retry: 'Retry', edit: 'Edit', delete: 'Delete',
     copy: 'Copy', copied: 'Copied', search: 'Search by name or phone', all: 'All',
-    loading: 'Loading…', saving: 'Saving…', export: 'Export CSV', viewAll: 'View all', months: '{n} months', months_one: '{n} month',
+    loading: 'Loading…', saving: 'Saving…', export: 'Export CSV', months: '{n} months', months_one: '{n} month',
     perWeek: '{n} visits/week', years: '{n} years', noPhone: 'No phone number', optional: 'Optional',
     loadError: 'Could not load data.', networkError: 'Cannot reach the server. Please try again in a few minutes.',
     noPermission: 'You do not have permission to do this.', page: 'Page {p} of {n}', prev: 'Previous page', next: 'Next page',
@@ -248,7 +248,7 @@ const en = {
   role: { Admin: 'Manager', Staff: 'Staff' },
   nav: {
     groupCare: 'Member care', groupAdmin: 'Administration',
-    overview: 'Overview', outreach: 'Priority Outreach', outreachShort: 'Priority Outreach',
+    overview: 'Overview', outreach: 'Priority Outreach',
     members: 'Members', offers: 'Retention Offers', import: 'Import data', settings: 'Settings', logout: 'Log out',
     account: 'Account',
   },
@@ -306,7 +306,7 @@ const en = {
     coverage: '{p} contacted', coverageHint: '{a} of {b} High Risk members have been contacted at least once.',
     resultTitle: 'Retention results, last 30 days',
     renewed: 'Renewed after outreach', offersIssued: 'Offer codes issued', offersCost: 'Offer cost',
-    topTitle: 'Contact first', topEmpty: 'Every High Risk member has been contacted.',
+    topTitle: 'Contact first', openOutreach: 'Open Priority Outreach', topEmpty: 'Every High Risk member has been contacted.',
     compareTitle: 'Markets compared', members: 'Members', share: 'High Risk share',
     emptyTitle: 'No members yet', emptyText: 'Import a CSV file to start scoring retention risk.',
   },

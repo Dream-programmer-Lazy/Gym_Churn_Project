@@ -138,7 +138,7 @@ function Batch() {
                 return (
                   <tr key={x._id} className={picked.has(x._id) ? 'is-selected' : undefined}>
                     <td><input type="checkbox" className="checkbox" checked={picked.has(x._id)} disabled={disabled} onChange={() => toggle(x._id)} aria-label={x.fullName} /></td>
-                    <td><Link to={`/app/members/${x._id}`} state={{ from: '/app/offers', fromLabel: t('nav.offers') }} className="cell-name">{x.fullName}</Link><div className="cell-sub num">{x.actualPhoneNumber || t('common.noPhone')}</div></td>
+                    <td><Link to={`/app/members/${x._id}`} state={{ from: '/app/offers', fromKey: 'nav.offers' }} className="cell-name">{x.fullName}</Link><div className="cell-sub num">{x.actualPhoneNumber || t('common.noPhone')}</div></td>
                     <td><div className="row" style={{ gap: 10, flexWrap: 'nowrap' }}><RiskBadge level={lv} size="sm" /><RiskScore score={scoreOf(x.probability_percent)} level={lv} /></div></td>
                     <td className="cell-reason">{mainReasonText({ factor: x.topFactor, legacy: x.mainReason }, market, t, lang)}</td>
                     <td className="is-num num">{t('common.months', { n: x.Contract_period })}</td>
@@ -218,7 +218,7 @@ function Log() {
                 <tr key={o._id}>
                   <td className="muted num">{fmtDate(o.createdAt, lang)}</td>
                   <td>
-                    <Link to={`/app/members/${o.customer}`} state={{ from: '/app/offers', fromLabel: t('nav.offers') }} className="cell-name">{o.fullName}</Link>
+                    <Link to={`/app/members/${o.customer}`} state={{ from: '/app/offers', fromKey: 'nav.offers' }} className="cell-name">{o.fullName}</Link>
                     <div className="cell-sub">{o.kind === 'batch' || !o.kind ? t('offers.kindBatch') : t('offers.kindSingle')}</div>
                   </td>
                   <td><OfferCode code={o.code} /></td>
