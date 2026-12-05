@@ -6,6 +6,7 @@ import { api, errorText } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { usePrefs } from '../lib/prefs';
 import { useApi } from '../lib/useApi';
+import { canAffordOffer } from '../lib/offers';
 import { actionsFor, factorText, flagText, levelOf, scoreOf } from '../lib/risk';
 import { addOnMoney, fmtDate, fmtDateTime, fmtMoney, fmtNum, fmtRelative } from '../lib/format';
 import {
@@ -171,11 +172,12 @@ function Care({ c, onChange }) {
   );
 }
 
-function Offers({ c }) {
+function Offers({ c, blockText }) {
   const { t, lang } = usePrefs();
   const offers = c.offers || [];
   return (
     <Card title={t('member.offers')}>
+      {blockText && <p className="field-hint" style={{ marginBottom: 12 }}>{blockText}</p>}
       {offers.length === 0 ? <p className="muted">{t('member.offersEmpty')}</p> : offers.map((o) => (
         <div key={o.code} className="offer-item">
           <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -201,6 +203,8 @@ export default function MemberDetail() {
   const fromKey = String(location.state?.fromKey || '');
   const fromLabel = fromKey.startsWith('nav.') ? t(fromKey) : t('member.back');
   const detail = useApi(`/customers/${id}`, undefined, id);
+  // Nhân viên chỉ tạo mã trong hạn mức tháng: biết trước để khóa nút, không bắt mở hộp thoại mới thấy
+  const allowance = useApi(isAdmin || !detail.data ? null : '/offers/allowance', { region: detail.data?.region || 'vn' }, detail.data?.region);
   const [editing, setEditing] = useState(false);
   const [offering, setOffering] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -239,6 +243,14 @@ export default function MemberDetail() {
 
   const level = levelOf(c.prediction?.risk_level);
   const canOffer = level === 'high' || level === 'watch';
+  const al = allowance.data;
+  let offerBlock = '';
+  if (!canOffer) offerBlock = t('offers.staffCannot');
+  else if (!isAdmin && al && al.budget <= 0) offerBlock = t('offers.allowanceNoneStaff');
+  // Còn hạn mức nhưng không đủ cho mã rẻ nhất của gói hội viên này
+  else if (!isAdmin && al && !canAffordOffer(al, c.region || 'vn', c.Contract_period)) offerBlock = t('offers.allowanceUsedUp');
+  // Nhân viên: khóa nút trong lúc chưa biết hạn mức (không có lời giải thích vì chưa có gì để nói)
+  const offerLoading = !isAdmin && canOffer && !al && !allowance.error;
 
   return (
     <>
@@ -256,9 +268,12 @@ export default function MemberDetail() {
         <div className="page-actions">
           <Button icon={RefreshCw} onClick={recalc} loading={busy === 'recalc'}>{t('member.recalc')}</Button>
           <Button icon={Pencil} onClick={() => setEditing(true)}>{t('member.editInfo')}</Button>
-          <Button variant="primary" icon={Gift} onClick={() => setOffering(true)} disabled={!canOffer} title={canOffer ? undefined : t('offers.staffCannot')}>
-            {t('member.createOffer')}
-          </Button>
+          {/* Nút bị khóa không nhận rê chuột, nên đặt lời giải thích trên lớp bọc ngoài */}
+          <span title={offerBlock || undefined}>
+            <Button variant="primary" icon={Gift} onClick={() => setOffering(true)} disabled={Boolean(offerBlock) || offerLoading}>
+              {t('member.createOffer')}
+            </Button>
+          </span>
           {isAdmin && <MoreMenu label={t('common.more')} items={[{ label: t('common.delete'), icon: Trash2, danger: true, onClick: () => setDeleting(true) }]} />}
         </div>
       </div>
@@ -271,12 +286,12 @@ export default function MemberDetail() {
         </div>
         <div className="stack">
           <Care key={c.outreach?.updatedAt || 'none'} c={c} onChange={detail.setData} />
-          <Offers c={c} />
+          <Offers c={c} blockText={!isAdmin && canOffer ? offerBlock : ''} />
         </div>
       </div>
 
       {editing && <MemberForm open customer={c} onClose={() => setEditing(false)} onSaved={() => detail.reload()} />}
-      {offering && <OfferDialog open customer={c} onClose={() => setOffering(false)} onCreated={detail.reload} />}
+      {offering && <OfferDialog open customer={c} onClose={() => setOffering(false)} onCreated={() => { detail.reload(); allowance.reload(); }} />}
       <ConfirmDialog open={deleting} onClose={() => setDeleting(false)} onConfirm={remove} loading={busy === 'delete'} danger
         title={t('member.deleteTitle', { name: c.fullName })} description={t('member.deleteText')} confirmLabel={t('common.delete')} />
     </>

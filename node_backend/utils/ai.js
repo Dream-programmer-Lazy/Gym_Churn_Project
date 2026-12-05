@@ -4,7 +4,9 @@
  * Chỉ còn 1 mô hình: Logistic Regression cân bằng, 7 cột (flask_ai/train_model.py).
  *
  * - FEATURES / pickFeatures : lấy đúng 7 cột của mô hình, KHÔNG tự điền giá trị mặc định
- * - callFlask               : gọi Flask, chuyển lỗi của Flask thành lỗi có mã HTTP rõ ràng
+ * - callFlask               : gọi Flask (kèm khóa AI_API_KEY), tự thử lại 1 lần khi Flask đang thức dậy,
+ *                             chuyển lỗi của Flask thành lỗi có mã HTTP rõ ràng
+ * - wakeFlask               : gọi /health của Flask khi Node khởi động để đánh thức Flask (gói miễn phí Render ngủ)
  * - predictOne / predictBatch : dự báo 1 hội viên / nhiều hội viên (chia lô 1.000 dòng)
  * - toPredictionDoc         : chuẩn hóa kết quả Flask để lưu vào MongoDB
  * - parseCsv                : đọc CSV (dấu , hoặc ; — Excel tiếng Việt hay dùng ;), có ngoặc kép, BOM.
@@ -14,6 +16,9 @@
 const axios = require('axios');
 
 const FLASK_URL = (process.env.FLASK_URL || 'http://127.0.0.1:5000').replace(/\/+$/, '');
+// Khóa dùng chung với Flask (biến AI_API_KEY ở cả hai nơi). Bỏ trống khi chạy local.
+const AI_API_KEY = process.env.AI_API_KEY || '';
+const AI_HEADERS = AI_API_KEY ? { 'X-AI-Key': AI_API_KEY } : {};
 const REGIONS = ['vn', 'global'];
 const DEFAULT_REGION = 'vn';
 const LANGS = ['vi', 'en'];
@@ -74,17 +79,54 @@ const pickFeatures = (source = {}) => {
     return out;
 };
 
-/** Gọi Flask. Lỗi kết nối -> 503; lỗi dữ liệu (422) / tham số (400) -> giữ nguyên mã & thông điệp. */
+// Lỗi kiểu "Flask chưa sẵn sàng": không có phản hồi (từ chối kết nối, hết giờ), hoặc cổng Render báo 502/503/504.
+// Flask tự trả 503 kèm { error } (vd. file mô hình cũ / thiếu) là lỗi thật: không thử lại, giữ nguyên thông điệp.
+const isWakingUp = (err) => !err.response
+    || ([502, 503, 504].includes(err.response.status) && !err.response.data?.error);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Tổng thời gian tối đa ~ 50s + 2s + 60s, vẫn dưới mức chờ 120s của frontend (react_frontend/src/lib/api.js)
+const ATTEMPT_TIMEOUTS = [50000, 60000];
+
+/**
+ * Gọi Flask. Flask chỉ tính toán, không ghi dữ liệu, nên thử lại an toàn.
+ * Lỗi kết nối -> 503; sai khóa AI_API_KEY -> 500 (lỗi cấu hình, KHÔNG trả 401 để frontend không tưởng là hết phiên đăng nhập);
+ * lỗi dữ liệu (422) / tham số (400) -> giữ nguyên mã & thông điệp.
+ */
 const callFlask = async (method, path, data, params) => {
-    try {
-        const res = await axios({ method, url: `${FLASK_URL}${path}`, data, params, timeout: 60000 });
-        return res.data;
-    } catch (err) {
-        if (err.response) {
-            const body = err.response.data || {};
-            throw new AiError(err.response.status, body.error || 'Dịch vụ đánh giá trả về lỗi.', body.errors);
+    let lastErr;
+    for (let i = 0; i < ATTEMPT_TIMEOUTS.length; i += 1) {
+        try {
+            const res = await axios({
+                method, url: `${FLASK_URL}${path}`, data, params, headers: AI_HEADERS, timeout: ATTEMPT_TIMEOUTS[i],
+            });
+            return res.data;
+        } catch (err) {
+            lastErr = err;
+            if (!isWakingUp(err) || i === ATTEMPT_TIMEOUTS.length - 1) break;
+            console.warn(`⏳ Flask chưa phản hồi (${err.code || err.response?.status}), thử lại sau 2 giây...`);
+            await sleep(2000);
         }
-        throw new AiError(503, 'Dịch vụ đánh giá tạm thời không phản hồi. Vui lòng thử lại sau ít phút.');
+    }
+    if (lastErr.response && !isWakingUp(lastErr)) {
+        const { status } = lastErr.response;
+        if (status === 401 || status === 403) {
+            console.error('❌ Flask từ chối khóa AI_API_KEY: kiểm tra biến AI_API_KEY ở Node và Flask có giống nhau không.');
+            throw new AiError(500, 'Dịch vụ đánh giá chưa được cấu hình đúng. Vui lòng báo quản trị hệ thống.');
+        }
+        const body = lastErr.response.data || {};
+        throw new AiError(status, body.error || 'Dịch vụ đánh giá trả về lỗi.', body.errors);
+    }
+    throw new AiError(503, 'Dịch vụ đánh giá tạm thời không phản hồi. Vui lòng thử lại sau ít phút.');
+};
+
+/** Đánh thức Flask khi Node vừa khởi động. Không chặn, không làm Node dừng nếu Flask lỗi. */
+const wakeFlask = async () => {
+    try {
+        await axios.get(`${FLASK_URL}/health`, { timeout: 90000 });
+        console.log(`🤖 Flask AI sẵn sàng tại ${FLASK_URL}`);
+    } catch (err) {
+        console.warn(`⚠️  Chưa gọi được Flask AI tại ${FLASK_URL} (${err.code || err.response?.status || err.message}). Lần đánh giá đầu sẽ thử lại.`);
     }
 };
 
@@ -229,5 +271,5 @@ const sendError = (res, err, fallbackMessage) => {
 module.exports = {
     FEATURES, REGIONS, DEFAULT_REGION, PLANS, MODEL_TYPE, AiError,
     normalizeRegion, normalizeLang, pickFeatures, toNumberOrUndefined,
-    callFlask, predictOne, predictBatch, toPredictionDoc, parseCsv, sendError, FEATURE_LABELS,
+    callFlask, wakeFlask, predictOne, predictBatch, toPredictionDoc, parseCsv, sendError, FEATURE_LABELS,
 };

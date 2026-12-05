@@ -20,7 +20,9 @@ Body của /predict:
     "model_type" cũ vẫn được nhận nhưng bỏ qua (chỉ còn 1 mô hình).
 """
 
+import hmac
 import math
+import os
 from pathlib import Path
 
 import joblib
@@ -32,6 +34,22 @@ BASE_DIR = Path(__file__).resolve().parent
 app = Flask(__name__)
 app.json.ensure_ascii = False   # trả tiếng Việt có dấu thay vì \u00ec ...
 CORS(app)
+
+# Khóa dùng chung với Node (biến môi trường AI_API_KEY ở cả hai nơi).
+# Bỏ trống (chạy local) -> không kiểm tra. Có giá trị -> mọi API trừ /health phải gửi header X-AI-Key đúng khóa,
+# để người ngoài biết địa chỉ Flask trên Render cũng không gọi được.
+AI_API_KEY = os.environ.get('AI_API_KEY', '')
+
+
+@app.before_request
+def require_api_key():
+    if not AI_API_KEY or request.path == '/health' or request.method == 'OPTIONS':
+        return None
+    # So sánh dạng bytes: compare_digest với chuỗi có ký tự ngoài ASCII sẽ báo lỗi (500) thay vì từ chối (401)
+    sent = request.headers.get('X-AI-Key', '').encode('utf-8')
+    if not hmac.compare_digest(sent, AI_API_KEY.encode('utf-8')):
+        return jsonify({'error': 'Thiếu hoặc sai khóa truy cập dịch vụ đánh giá.'}), 401
+    return None
 
 MODEL_FILES = {'vn': 'vn_model.pkl', 'global': 'global_model.pkl'}
 REQUIRED_SCHEMA = 'gym-region-model-v2'
@@ -563,4 +581,5 @@ def predict_batch():
 
 
 if __name__ == '__main__':
-    app.run(port=5000)
+    # Chạy local: python app.py. Trên Render dùng gunicorn (xem hướng dẫn triển khai), không chạy khối này.
+    app.run(port=int(os.environ.get('PORT', 5000)))

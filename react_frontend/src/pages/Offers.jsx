@@ -6,6 +6,7 @@ import { api, errorText } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { usePrefs } from '../lib/prefs';
 import { useApi } from '../lib/useApi';
+import { canAffordOffer, offerCost } from '../lib/offers';
 import { levelOf, mainReasonText, scoreOf } from '../lib/risk';
 import { fmtDate, fmtInt, fmtMoney } from '../lib/format';
 import { downloadCsv, parseMoney } from '../lib/member';
@@ -24,10 +25,12 @@ function Allowance() {
       <Info size={15} aria-hidden />
       <div>
         <div style={{ color: 'var(--text)', fontWeight: 500 }}>{t('offers.allowanceTitle')}</div>
-        {a.data.budget > 0
-          ? t('offers.allowanceText', { a: money(a.data.spent), b: money(a.data.budget), c: money(a.data.remaining) })
-          : t('offers.allowanceNone')}
-        {' '}{t('offers.staffNote')}
+        {/* Chỉ hướng dẫn cách tạo mã khi nhân viên thật sự tạo được */}
+        {a.data.budget <= 0 && t('offers.allowanceNoneStaff')}
+        {a.data.budget > 0 && !canAffordOffer(a.data, market) && t('offers.allowanceUsedUp')}
+        {canAffordOffer(a.data, market) && (
+          <>{t('offers.allowanceText', { a: money(a.data.spent), b: money(a.data.budget), c: money(a.data.remaining) })} {t('offers.staffNote')}</>
+        )}
       </div>
     </div>
   );
@@ -46,8 +49,7 @@ function Batch() {
   const pct = discount ?? d?.defaultDiscount ?? 10;
   const valid = days ?? d?.defaultValidDays ?? 14;
   const money = (v) => fmtMoney(v, d?.currency, lang);
-  const step = market === 'vn' ? 1000 : 1;
-  const costOf = (x) => (x.plan_price ? Math.round((x.plan_price * pct) / 100 / step) * step : 0);
+  const costOf = (x) => offerCost(x.plan_price, pct, market);
 
   const items = useMemo(() => d?.items || [], [d]);
   const eligible = items.filter((x) => x.plan_price);

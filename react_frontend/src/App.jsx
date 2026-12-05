@@ -11,7 +11,7 @@ import MemberDetail from './pages/MemberDetail';
 import Offers from './pages/Offers';
 import ImportData from './pages/ImportData';
 import SettingsPage from './pages/Settings';
-import NotFound from './pages/NotFound';
+import NotFound, { AdminOnly } from './pages/NotFound';
 
 function RequireAuth({ children }) {
   const { user } = useAuth();
@@ -22,7 +22,7 @@ function RequireAuth({ children }) {
 
 function RequireAdmin({ children }) {
   const { user } = useAuth();
-  if (user?.role !== 'Admin') return <NotFound />;
+  if (user?.role !== 'Admin') return <AdminOnly />;
   return children;
 }
 

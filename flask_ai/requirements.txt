@@ -1,15 +1,18 @@
 # Thư viện cho Flask AI (flask_ai/)
 # Cài đặt:  pip install -r requirements.txt
 #
-# scikit-learn GHIM ĐÚNG phiên bản đã dùng để train vn_model.pkl / global_model.pkl.
-# Nếu đổi phiên bản scikit-learn thì phải chạy lại: python train_model.py
+# GHIM ĐÚNG phiên bản đang dùng ở máy đã train vn_model.pkl / global_model.pkl.
+# File .pkl lưu đối tượng của scikit-learn / numpy: máy chủ cài bản khác có thể không đọc được mô hình.
+# Phiên bản Python ghim trong file .python-version cùng thư mục (Render đọc file này).
+# Nếu muốn nâng phiên bản: nâng ở đây, cài lại, chạy lại  python train_model.py  rồi commit cả .pkl mới.
 
-flask>=3.0,<4
-flask-cors>=4.0
+flask==3.1.3
+flask-cors==6.0.5
 scikit-learn==1.9.1
-pandas>=2.2
-numpy>=2.0
-joblib>=1.4
+scipy==1.18.1
+pandas==3.0.5
+numpy==2.5.3
+joblib==1.6.0
 
 # Chỉ dùng khi triển khai lên máy chủ Linux (Render/Railway); Windows tự bỏ qua dòng này
 gunicorn>=22.0; sys_platform != "win32"

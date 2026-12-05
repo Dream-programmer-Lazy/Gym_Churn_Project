@@ -34,7 +34,7 @@ const vi = {
     groupCare: 'Chăm sóc', groupAdmin: 'Quản trị',
     overview: 'Tổng quan', outreach: 'Danh sách ưu tiên chăm sóc',
     members: 'Hội viên', offers: 'Ưu đãi giữ chân', import: 'Nhập dữ liệu', settings: 'Cài đặt', logout: 'Đăng xuất',
-    account: 'Tài khoản',
+    account: 'Tài khoản', home: 'Về trang chính',
   },
   session: { expired: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' },
 
@@ -159,6 +159,7 @@ const vi = {
     allowanceTitle: 'Hạn mức tháng cho nhân viên', allowanceText: 'Đã dùng {a} trên {b}. Còn lại {c}.',
     allowanceNone: 'Quản lý chưa đặt hạn mức tháng. Nhân viên chưa thể tự tạo mã.',
     allowanceNoneStaff: 'Chưa có hạn mức tháng nên bạn chưa thể tự tạo mã. Hãy nhờ quản lý đặt hạn mức trong Cài đặt.',
+    allowanceUsedUp: 'Hạn mức còn lại tháng này không đủ cho một mã ưu đãi. Hãy nhờ quản lý tăng hạn mức trong Cài đặt.',
     managerNoLimit: 'Mã do quản lý tạo không tính vào hạn mức của nhân viên.', setAllowance: 'Đặt hạn mức cho nhân viên',
     staffNote: 'Để tạo ưu đãi cho một hội viên, mở hồ sơ hội viên từ Danh sách ưu tiên chăm sóc.',
     singleTitle: 'Tạo ưu đãi giữ chân', singleLead: 'Mã dùng một lần cho {name}, áp dụng khi gia hạn gói {p} tháng.',
@@ -193,6 +194,7 @@ const vi = {
   },
 
   notFound: { title: 'Không tìm thấy trang', text: 'Đường dẫn không tồn tại hoặc bạn không có quyền truy cập.', home: 'Về trang chính' },
+  adminOnly: { title: 'Trang này chỉ dành cho quản lý', text: 'Bạn đang dùng tài khoản nhân viên. Nếu cần số liệu ở trang này, hãy nhờ quản lý.', home: 'Về Danh sách ưu tiên chăm sóc' },
 
   factor: {
     frequency_trend: {
@@ -250,7 +252,7 @@ const en = {
     groupCare: 'Member care', groupAdmin: 'Administration',
     overview: 'Overview', outreach: 'Priority Outreach',
     members: 'Members', offers: 'Retention Offers', import: 'Import data', settings: 'Settings', logout: 'Log out',
-    account: 'Account',
+    account: 'Account', home: 'Go to home',
   },
   session: { expired: 'Your session has expired. Please log in again.' },
 
@@ -375,6 +377,7 @@ const en = {
     allowanceTitle: 'Monthly staff allowance', allowanceText: '{a} used of {b}. {c} remaining.',
     allowanceNone: 'No monthly allowance set by a manager. Staff cannot create codes yet.',
     allowanceNoneStaff: 'No monthly allowance yet, so you cannot create codes. Ask a manager to set one in Settings.',
+    allowanceUsedUp: 'The allowance left this month is not enough for an offer code. Ask a manager to raise it in Settings.',
     managerNoLimit: 'Codes created by a manager do not count toward the staff allowance.', setAllowance: 'Set staff allowance',
     staffNote: 'To create an offer for one member, open their profile from Priority Outreach.',
     singleTitle: 'Create Retention Offer', singleLead: 'One-time code for {name}, valid on a {p}-month renewal.',
@@ -409,6 +412,7 @@ const en = {
   },
 
   notFound: { title: 'Page not found', text: 'This link does not exist or you do not have access.', home: 'Go to start page' },
+  adminOnly: { title: 'This page is for managers only', text: 'You are signed in with a staff account. Ask a manager if you need the figures on this page.', home: 'Go to Priority Outreach' },
 
   factor: {
     frequency_trend: {

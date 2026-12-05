@@ -28,7 +28,7 @@ Cách chạy cả ba và các lỗi hay gặp: xem skill `run-app`.
 - Chỉ dùng component trong `src/ui/index.jsx` và class trong `src/styles/ui.css`. Màu chỉ lấy từ token trong `src/index.css`, không tự đặt mã màu riêng trong màn hình.
 - Mọi chữ hiển thị phải nằm trong `src/lib/copy.js`, có đủ cả `vi` và `en`, gọi qua `t(key, vars)`. Số ít tiếng Anh dùng khóa `_one`.
 - Không để lộ thuật ngữ máy học (model, probability, feature, churn…) hay tên cột DB (`Avg_class_frequency_…`) ra giao diện.
-- Bộ lọc, trang và sắp xếp của danh sách lưu trong URL qua `useUrlState`. Khi mở hồ sơ hội viên, truyền `state: { from, fromLabel }` để nút quay lại trả về đúng chỗ.
+- Bộ lọc, trang và sắp xếp của danh sách lưu trong URL qua `useUrlState`. Khi mở hồ sơ hội viên, truyền `state: { from, fromKey }` để nút quay lại trả về đúng chỗ (`fromKey` là khóa chữ như `'nav.outreach'`, không phải chữ đã dịch).
 - Thao tác nguy hiểm (Xóa) không đặt cạnh nút chính và phải qua `ConfirmDialog`.
 
 ## Thuật ngữ cố định (VI / EN)

@@ -3,7 +3,7 @@ import { Link, Outlet, useLocation } from 'react-router-dom';
 import {
   ChevronsUpDown, Gift, LayoutDashboard, ListChecks, LogOut, Menu, Moon, Settings, Sun, Upload, Users,
 } from 'lucide-react';
-import { useAuth } from '../lib/auth';
+import { homeFor, useAuth } from '../lib/auth';
 import { usePrefs } from '../lib/prefs';
 import { initials } from '../lib/format';
 import { Avatar, IconButton, Segmented } from '../ui';
@@ -81,11 +81,12 @@ function UserMenu() {
 }
 
 export default function AppLayout() {
-  const { isAdmin } = useAuth();
+  const { user, isAdmin } = useAuth();
   const { t, market, setMarket } = usePrefs();
   const [navOpen, setNavOpen] = useState(false);
   const location = useLocation();
-  const all = [...CARE_NAV, ...ADMIN_NAV];
+  // Nhân viên không thấy mục quản trị nên tiêu đề trên cùng cũng không lấy từ đó (trang bị chặn để trống)
+  const all = isAdmin ? [...CARE_NAV, ...ADMIN_NAV] : CARE_NAV;
   // Hồ sơ hội viên thuộc về danh sách đã mở nó (Ưu tiên chăm sóc, Ưu đãi…), không mặc định là Hội viên
   const from = location.state?.from;
   const section = location.pathname.startsWith('/app/members/') && typeof from === 'string' && from.startsWith('/app/')
@@ -96,7 +97,10 @@ export default function AppLayout() {
   return (
     <div className="app">
       <aside className={`sidebar${navOpen ? ' is-open' : ''}`}>
-        <div className="sidebar-brand"><Logo /></div>
+        <div className="sidebar-brand">
+          {/* Logo về trang chính theo vai trò: Tổng quan (quản lý) hoặc Danh sách ưu tiên (nhân viên) */}
+          <Link to={homeFor(user)} className="brand-link" aria-label={t('nav.home')} onClick={closeNav}><Logo /></Link>
+        </div>
         <nav className="sidebar-nav" aria-label={t('brand.name')}>
           {isAdmin && (
             <div className="nav-group">

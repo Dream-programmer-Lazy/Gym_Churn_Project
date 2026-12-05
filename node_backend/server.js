@@ -11,6 +11,7 @@ const customerRoutes = require('./routes/customer');   // Hội viên, đánh gi
 const predictRoutes = require('./routes/predict');     // Đánh giá nhanh không lưu (cần đăng nhập)
 const offerRoutes = require('./routes/offers');        // Ưu đãi giữ chân
 const settingRoutes = require('./routes/settings');    // Cài đặt theo thị trường
+const { wakeFlask } = require('./utils/ai');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;
@@ -50,6 +51,8 @@ app.use('/api/offers', verifyToken, requireStaff, offerRoutes);
 app.use('/api/settings', verifyToken, requireStaff, settingRoutes);
 
 app.listen(PORT, () => {
-    console.log(`🚀 Server Node.js đang chạy tại http://localhost:${PORT}`);
+    console.log(`🚀 Server Node.js đang chạy ở cổng ${PORT}`);
     console.log(allowedOrigins.length ? `🔒 CORS chỉ cho phép: ${allowedOrigins.join(', ')}` : '🔓 CORS: cho phép mọi nơi (chạy local)');
+    // Trên Render gói miễn phí, Node và Flask cùng ngủ: Node vừa thức thì đánh thức luôn Flask
+    wakeFlask();
 });

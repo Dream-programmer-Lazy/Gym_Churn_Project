@@ -5,6 +5,7 @@ import { api, errorText } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { usePrefs } from '../lib/prefs';
 import { useApi } from '../lib/useApi';
+import { offerCost } from '../lib/offers';
 import { fmtMoney } from '../lib/format';
 import { Button, CopyButton, Dialog, ErrorState, Field, OfferCode, Segmented, Skeleton, Textarea } from '../ui';
 
@@ -24,8 +25,7 @@ export default function OfferDialog({ open, onClose, customer, onCreated }) {
   const pct = discount ?? d?.defaultDiscount ?? 10;
   const valid = days ?? d?.defaultValidDays ?? 14;
   const price = d?.prices?.[customer.Contract_period];
-  const step = region === 'vn' ? 1000 : 1;
-  const cost = price ? Math.round((price * pct) / 100 / step) * step : 0;
+  const cost = offerCost(price, pct, region);
   const money = (v) => fmtMoney(v, d?.currency, lang);
   const over = !isAdmin && cost > (d?.remaining ?? 0);
 
