@@ -7,7 +7,7 @@ import { API_URL } from '../config';
  * - 401 khi đang có phiên -> phiên hết hạn: xóa phiên và báo cho AuthProvider (onSessionExpired).
  * - 403 = không có quyền (không đăng xuất).
  */
-// 120s: đủ cho lần đầu sau khi máy chủ Render (gói miễn phí) ngủ dậy, gồm cả Node gọi lại Flask một lần
+// 120s: đủ cho lần gọi đầu khi Node và Flask vừa khởi động, gồm cả Node gọi lại Flask một lần
 export const api = axios.create({ baseURL: API_URL, timeout: 120000 });
 
 const TOKEN_KEY = 'pg.token';

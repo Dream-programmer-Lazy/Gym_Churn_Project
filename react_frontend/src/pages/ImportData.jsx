@@ -7,7 +7,7 @@ import { fmtInt } from '../lib/format';
 import { downloadTemplate, PLANS, TEMPLATE } from '../lib/member';
 import { Button, Card, Dialog, ErrorState, IconButton, KpiTile, PageHeader } from '../ui';
 
-const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024; // khớp giới hạn ở node_backend/routes/customer.js
 
 export default function ImportData() {
   const { t, lang, market } = usePrefs();

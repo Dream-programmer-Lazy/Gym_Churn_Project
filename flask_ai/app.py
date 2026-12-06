@@ -37,7 +37,7 @@ CORS(app)
 
 # Khóa dùng chung với Node (biến môi trường AI_API_KEY ở cả hai nơi).
 # Bỏ trống (chạy local) -> không kiểm tra. Có giá trị -> mọi API trừ /health phải gửi header X-AI-Key đúng khóa,
-# để người ngoài biết địa chỉ Flask trên Render cũng không gọi được.
+# để người ngoài biết địa chỉ Flask trên Vercel cũng không gọi được.
 AI_API_KEY = os.environ.get('AI_API_KEY', '')
 
 
@@ -581,5 +581,5 @@ def predict_batch():
 
 
 if __name__ == '__main__':
-    # Chạy local: python app.py. Trên Render dùng gunicorn (xem hướng dẫn triển khai), không chạy khối này.
+    # Chạy local: python app.py. Trên Vercel, Vercel tự dùng biến `app` ở trên (xem DEPLOY.md), không chạy khối này.
     app.run(port=int(os.environ.get('PORT', 5000)))

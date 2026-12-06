@@ -75,7 +75,7 @@ const vi = {
   login: {
     title: 'Đăng nhập', subtitle: 'Dành cho quản lý và nhân viên phòng tập.',
     username: 'Tên đăng nhập', password: 'Mật khẩu', submit: 'Đăng nhập', submitting: 'Đang đăng nhập…',
-    show: 'Hiện mật khẩu', hide: 'Ẩn mật khẩu', slow: 'Máy chủ đang khởi động, lần đầu có thể mất 30–60 giây. Không cần bấm lại.',
+    show: 'Hiện mật khẩu', hide: 'Ẩn mật khẩu', slow: 'Máy chủ đang khởi động, có thể mất vài giây. Không cần bấm lại.',
     noAccount: 'Chưa có tài khoản? Liên hệ quản lý phòng tập để được cấp.', home: 'Về trang giới thiệu',
   },
 
@@ -173,8 +173,8 @@ const vi = {
     step1: 'Tải file mẫu', step1Text: 'Mở bằng Excel hoặc Google Sheets, điền mỗi hội viên một dòng. Giữ nguyên dòng tiêu đề.',
     template: 'Tải file mẫu {m}', columns: 'Các cột trong file', colName: 'Cột', colMeaning: 'Ý nghĩa', colExample: 'Ví dụ',
     step2: 'Chọn file', step2Text: 'Dữ liệu sẽ được lưu vào thị trường {m}. Đổi thị trường ở thanh trên cùng nếu cần.',
-    drop: 'Kéo thả file CSV vào đây', dropOr: 'hoặc', browse: 'Chọn file', fileLimit: 'Tối đa 5 MB, 5.000 dòng.',
-    notCsv: 'Vui lòng chọn file .csv.', tooBig: 'File lớn hơn 5 MB.', submit: 'Nhập và đánh giá', submitting: 'Đang nhập dữ liệu…',
+    drop: 'Kéo thả file CSV vào đây', dropOr: 'hoặc', browse: 'Chọn file', fileLimit: 'Tối đa 4 MB, 5.000 dòng.',
+    notCsv: 'Vui lòng chọn file .csv.', tooBig: 'File lớn hơn 4 MB.', submit: 'Nhập và đánh giá', submitting: 'Đang nhập dữ liệu…',
     dupTitle: 'Có {n} dòng trùng tên với hội viên đã có', dupText: 'Chọn cách xử lý. Chưa có dữ liệu nào được lưu.',
     dupUpdate: 'Cập nhật hồ sơ cũ', dupSkip: 'Bỏ qua dòng trùng',
     resultTitle: 'Kết quả nhập dữ liệu', created: 'Thêm mới', updated: 'Cập nhật', skipped: 'Bỏ qua', failed: 'Lỗi',
@@ -293,7 +293,7 @@ const en = {
   login: {
     title: 'Log in', subtitle: 'For gym managers and staff.',
     username: 'Username', password: 'Password', submit: 'Log in', submitting: 'Logging in…',
-    show: 'Show password', hide: 'Hide password', slow: 'The server is starting up. The first request can take 30–60 seconds. No need to click again.',
+    show: 'Show password', hide: 'Hide password', slow: 'The server is starting up. This can take a few seconds. No need to click again.',
     noAccount: 'No account yet? Ask your gym manager for one.', home: 'Back to product page',
   },
 
@@ -391,8 +391,8 @@ const en = {
     step1: 'Download the template', step1Text: 'Open it in Excel or Google Sheets and fill one member per row. Keep the header row.',
     template: 'Download {m} template', columns: 'Columns in the file', colName: 'Column', colMeaning: 'Meaning', colExample: 'Example',
     step2: 'Choose a file', step2Text: 'Data will be saved to the {m} market. Switch markets in the top bar if needed.',
-    drop: 'Drag and drop a CSV file here', dropOr: 'or', browse: 'Browse', fileLimit: 'Up to 5 MB and 5,000 rows.',
-    notCsv: 'Please choose a .csv file.', tooBig: 'The file is larger than 5 MB.', submit: 'Import and assess', submitting: 'Importing…',
+    drop: 'Drag and drop a CSV file here', dropOr: 'or', browse: 'Browse', fileLimit: 'Up to 4 MB and 5,000 rows.',
+    notCsv: 'Please choose a .csv file.', tooBig: 'The file is larger than 4 MB.', submit: 'Import and assess', submitting: 'Importing…',
     dupTitle: '{n} rows have the same name as existing members', dupText: 'Choose how to handle them. Nothing has been saved yet.',
     dupUpdate: 'Update existing profiles', dupSkip: 'Skip duplicate rows',
     resultTitle: 'Import result', created: 'Added', updated: 'Updated', skipped: 'Skipped', failed: 'Errors',

@@ -4,9 +4,9 @@
  * Chỉ còn 1 mô hình: Logistic Regression cân bằng, 7 cột (flask_ai/train_model.py).
  *
  * - FEATURES / pickFeatures : lấy đúng 7 cột của mô hình, KHÔNG tự điền giá trị mặc định
- * - callFlask               : gọi Flask (kèm khóa AI_API_KEY), tự thử lại 1 lần khi Flask đang thức dậy,
+ * - callFlask               : gọi Flask (kèm khóa AI_API_KEY), tự thử lại 1 lần khi Flask chưa phản hồi,
  *                             chuyển lỗi của Flask thành lỗi có mã HTTP rõ ràng
- * - wakeFlask               : gọi /health của Flask khi Node khởi động để đánh thức Flask (gói miễn phí Render ngủ)
+ * - wakeFlask               : chạy ở máy: gọi /health của Flask khi Node khởi động để báo Flask đã sẵn sàng chưa
  * - predictOne / predictBatch : dự báo 1 hội viên / nhiều hội viên (chia lô 1.000 dòng)
  * - toPredictionDoc         : chuẩn hóa kết quả Flask để lưu vào MongoDB
  * - parseCsv                : đọc CSV (dấu , hoặc ; — Excel tiếng Việt hay dùng ;), có ngoặc kép, BOM.
@@ -79,7 +79,7 @@ const pickFeatures = (source = {}) => {
     return out;
 };
 
-// Lỗi kiểu "Flask chưa sẵn sàng": không có phản hồi (từ chối kết nối, hết giờ), hoặc cổng Render báo 502/503/504.
+// Lỗi kiểu "Flask chưa sẵn sàng": không có phản hồi (từ chối kết nối, hết giờ), hoặc nền tảng chạy Flask báo 502/503/504.
 // Flask tự trả 503 kèm { error } (vd. file mô hình cũ / thiếu) là lỗi thật: không thử lại, giữ nguyên thông điệp.
 const isWakingUp = (err) => !err.response
     || ([502, 503, 504].includes(err.response.status) && !err.response.data?.error);
@@ -120,7 +120,7 @@ const callFlask = async (method, path, data, params) => {
     throw new AiError(503, 'Dịch vụ đánh giá tạm thời không phản hồi. Vui lòng thử lại sau ít phút.');
 };
 
-/** Đánh thức Flask khi Node vừa khởi động. Không chặn, không làm Node dừng nếu Flask lỗi. */
+/** Kiểm tra Flask khi Node vừa khởi động ở máy. Không chặn, không làm Node dừng nếu Flask lỗi. */
 const wakeFlask = async () => {
     try {
         await axios.get(`${FLASK_URL}/health`, { timeout: 90000 });

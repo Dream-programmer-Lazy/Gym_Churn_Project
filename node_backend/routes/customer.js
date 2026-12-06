@@ -30,12 +30,12 @@ const {
     predictOne, predictBatch, toPredictionDoc, parseCsv, sendError, FEATURE_LABELS,
 } = require('../utils/ai');
 
-// CSV đọc thẳng trong RAM (không tạo file tạm trong uploads/), tối đa 5MB
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
+// CSV đọc thẳng trong RAM (không tạo file tạm trong uploads/), tối đa 4MB (Vercel nhận tối đa 4,5MB mỗi request)
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 4 * 1024 * 1024 } });
 // Bọc multer để lỗi upload (file quá lớn, sai tên trường) trả JSON rõ ràng thay vì lỗi 500
 const uploadCsv = (req, res, next) => upload.single('file')(req, res, (err) => {
     if (!err) return next();
-    if (err.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'File CSV vượt quá 5MB.' });
+    if (err.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'File CSV vượt quá 4MB.' });
     return res.status(400).json({ error: `Lỗi tải file: ${err.message}` });
 });
 
