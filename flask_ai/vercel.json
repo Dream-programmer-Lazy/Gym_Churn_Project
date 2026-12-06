@@ -3,7 +3,7 @@
   "functions": {
     "app.py": {
       "maxDuration": 300,
-      "excludeFiles": "{*.csv,train_model.py,__pycache__/**}"
+      "excludeFiles": "{*.csv,train_model.py,tests/**,__pycache__/**}"
     }
   }
 }

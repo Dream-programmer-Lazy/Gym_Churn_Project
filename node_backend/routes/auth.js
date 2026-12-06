@@ -11,6 +11,7 @@ const router = express.Router();
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const { verifyToken, requireAdmin, signToken, STAFF_ROLES } = require('../middleware/auth');
+const loginLimit = require('../middleware/loginLimit');
 
 const STAFF_TOKEN_TTL = '1d'; // Token Admin/Staff sống 1 ngày
 
@@ -63,6 +64,20 @@ router.post('/login', async (req, res) => {
             return res.status(400).json({ error: 'Vui lòng nhập tên đăng nhập và mật khẩu.' });
         }
 
+        // Sai quá nhiều lần -> chặn tạm thời, chưa cần tra DB / so mật khẩu
+        const waitSeconds = loginLimit.blockedFor(req.ip, username);
+        if (waitSeconds > 0) {
+            const retryAfterMinutes = Math.ceil(waitSeconds / 60);
+            res.set('Retry-After', String(waitSeconds));
+            return res.status(429).json({
+                error: `Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau ${retryAfterMinutes} phút.`,
+                retryAfterMinutes,
+            });
+        }
+
+        // Đếm lượt thử TRƯỚC khi tra DB / so mật khẩu (xem middleware/loginLimit.js)
+        loginLimit.recordAttempt(req.ip, username);
+
         // Tìm user trong Database
         const user = await User.findOne({ username: String(username).trim() });
         // Không tiết lộ tài khoản có tồn tại hay không
@@ -70,6 +85,7 @@ router.post('/login', async (req, res) => {
         if (!isMatch) {
             return res.status(401).json({ error: 'Tên đăng nhập hoặc mật khẩu không đúng.' });
         }
+        loginLimit.recordSuccess(req.ip, username);
 
         // Tạo Token chứa thông tin quyền (role)
         const token = signToken({ id: user._id, role: user.role, fullName: user.fullName }, STAFF_TOKEN_TTL);

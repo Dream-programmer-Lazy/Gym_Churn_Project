@@ -51,6 +51,9 @@ const regionFilter = (region) => (region === DEFAULT_REGION
     ? { $or: [{ region }, { region: { $exists: false } }] }
     : { region });
 
+/** ID MongoDB hợp lệ (24 ký tự hex). Kiểm tra trước khi truy vấn để ID sai trả 404 thay vì lỗi 500. */
+const isObjectId = (id) => /^[0-9a-f]{24}$/i.test(String(id));
+
 // Các trường thông tin cá nhân Admin được phép sửa (chặn ghi đè _id, prediction, password, ...)
 const EDITABLE_FIELDS = ['fullName', 'actualPhoneNumber'];
 
@@ -171,6 +174,7 @@ router.get('/summary', verifyToken, async (req, res) => {
 // --- 3. XÓA HỘI VIÊN ---
 router.delete('/:id', verifyToken, requireAdmin, async (req, res) => {
     try {
+        if (!isObjectId(req.params.id)) return res.status(404).json({ error: 'Không tìm thấy hội viên để xóa.' });
         const deletedCustomer = await Customer.findByIdAndDelete(req.params.id);
         if (!deletedCustomer) return res.status(404).json({ error: 'Không tìm thấy hội viên để xóa.' });
         res.status(200).json({ message: 'Đã xóa hội viên.' });
@@ -182,6 +186,7 @@ router.delete('/:id', verifyToken, requireAdmin, async (req, res) => {
 // --- 4. CẬP NHẬT & DỰ BÁO LẠI (lịch sử có thêm 1 dòng, không ghi đè) ---
 router.put('/:id', verifyToken, async (req, res) => {
     try {
+        if (!isObjectId(req.params.id)) return res.status(404).json({ error: 'Không tìm thấy hội viên.' });
         const existing = await Customer.findById(req.params.id).select('region');
         if (!existing) return res.status(404).json({ error: 'Không tìm thấy hội viên.' });
 
@@ -523,7 +528,6 @@ router.post('/rescore', verifyToken, requireAdmin, async (req, res) => {
 const OUTREACH_LOG_LIMIT = 100;
 const DETAIL_EXCLUDE = '-password -username -admin_message -expectedStartDate -gender -Near_Location -Partner '
     + '-Promo_friends -Phone -Group_visits -actual_churn -__v';
-const isObjectId = (id) => /^[0-9a-f]{24}$/i.test(String(id));
 
 const loadDetail = async (id) => {
     const customer = await Customer.findById(id).select(DETAIL_EXCLUDE).lean();

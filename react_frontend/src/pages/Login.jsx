@@ -38,7 +38,9 @@ export default function Login() {
       const allowed = from && from.startsWith('/app') && (u.role === 'Admin' || !/overview|import|settings/.test(from));
       navigate(allowed ? from : homeFor(u), { replace: true });
     } catch (err) {
-      setError(errorText(err, t));
+      setError(err.response?.status === 429
+        ? t('login.tooMany', { n: err.response.data?.retryAfterMinutes ?? 15 })
+        : errorText(err, t));
       setLoading(false);
     } finally {
       clearTimeout(timer.current);

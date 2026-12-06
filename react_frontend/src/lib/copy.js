@@ -77,6 +77,7 @@ const vi = {
     username: 'Tên đăng nhập', password: 'Mật khẩu', submit: 'Đăng nhập', submitting: 'Đang đăng nhập…',
     show: 'Hiện mật khẩu', hide: 'Ẩn mật khẩu', slow: 'Máy chủ đang khởi động, có thể mất vài giây. Không cần bấm lại.',
     noAccount: 'Chưa có tài khoản? Liên hệ quản lý phòng tập để được cấp.', home: 'Về trang giới thiệu',
+    tooMany: 'Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau {n} phút.',
   },
 
   overview: {
@@ -295,6 +296,8 @@ const en = {
     username: 'Username', password: 'Password', submit: 'Log in', submitting: 'Logging in…',
     show: 'Show password', hide: 'Hide password', slow: 'The server is starting up. This can take a few seconds. No need to click again.',
     noAccount: 'No account yet? Ask your gym manager for one.', home: 'Back to product page',
+    tooMany: 'Too many failed attempts. Please try again in {n} minutes.',
+    tooMany_one: 'Too many failed attempts. Please try again in 1 minute.',
   },
 
   overview: {

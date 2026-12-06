@@ -296,11 +296,24 @@ def validate(raw, region, bundle, lang):
 # ---------------------------------------------------------------------------
 # DỰ BÁO + GIẢI THÍCH
 # ---------------------------------------------------------------------------
+def display_score(percent):
+    """
+    Điểm nguy cơ hiển thị trên giao diện: làm tròn nửa lên, giống Math.round của frontend (scoreOf trong
+    react_frontend/src/lib/risk.js). Không dùng round() của Python: round(70.5) = 70 (làm tròn về số chẵn).
+    """
+    return math.floor(float(percent) + 0.5)
+
+
 def risk_label(percent, thresholds):
-    """Cao >= 70% | Trung bình 50–70% (tính cả đúng 50%) | Thấp < 50%"""
-    if percent >= thresholds['high']:
+    """
+    Cao >= 70% | Trung bình 50–70% (tính cả đúng 50%) | Thấp < 50%
+    So ngưỡng trên ĐIỂM ĐÃ LÀM TRÒN (đúng con số người dùng nhìn thấy), không trên xác suất gốc:
+    69,95% hiển thị là "70%" thì phải là Nguy cơ cao, không được hiện "70%" kèm nhãn Cần lưu ý.
+    """
+    score = display_score(percent)
+    if score >= thresholds['high']:
         return 'Cao'
-    if percent >= thresholds['medium']:
+    if score >= thresholds['medium']:
         return 'Trung bình'
     return 'Thấp'
 

@@ -3,6 +3,7 @@ require('dotenv').config();
 
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
 const mongoose = require('mongoose');
 
 const { verifyToken, requireStaff } = require('./middleware/auth');
@@ -23,6 +24,13 @@ const RUN_LOCAL = require.main === module && !process.env.VERCEL;
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;
+
+// Trên Vercel, IP thật của người dùng nằm trong header x-forwarded-for (Vercel tự ghi, người dùng không giả được).
+// Cần để giới hạn đăng nhập sai đếm theo đúng IP. Ở máy thì giữ mặc định (không tin header này).
+if (process.env.VERCEL) app.set('trust proxy', true);
+
+// Header bảo mật chuẩn (chặn nhúng trang, chặn đoán kiểu nội dung, ẩn X-Powered-By...)
+app.use(helmet());
 
 // CORS: CORS_ORIGIN trống -> cho phép mọi nơi (chạy local); có giá trị -> chỉ các tên miền đó
 const allowedOrigins = (process.env.CORS_ORIGIN || '')
