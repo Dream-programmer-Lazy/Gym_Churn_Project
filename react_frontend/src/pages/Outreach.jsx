@@ -1,14 +1,14 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Phone, TrendingUp } from 'lucide-react';
+import { Phone, PhoneMissed, TrendingUp } from 'lucide-react';
 import { api, errorText } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { usePrefs } from '../lib/prefs';
 import { useApi } from '../lib/useApi';
 import { useUrlState } from '../lib/useUrlState';
 import { levelOf, mainReasonText, OUTREACH, scoreOf } from '../lib/risk';
-import { fmtNum, fmtRelative } from '../lib/format';
+import { fmtDateTime, fmtNum, fmtRelative } from '../lib/format';
 import {
   CallCard, Card, EmptyState, ErrorState, PageHeader, Pagination, ResultChips, SearchBox, Segmented, Select, Skeleton, Tag,
 } from '../ui';
@@ -28,6 +28,11 @@ const isToday = (d) => {
   return x.getFullYear() === n.getFullYear() && x.getMonth() === n.getMonth() && x.getDate() === n.getDate();
 };
 const statusOf = (x) => x.outreach?.status || 'none';
+// In đậm vế đầu của lý do (tới dấu phẩy hoặc ngoặc đầu tiên), như cuốn sổ gọi: đọc lướt thấy ngay điều chính
+const emphasize = (text) => {
+  const m = /^(.{6,70}?)([,(].*)$/.exec(text || '');
+  return m ? <><b>{m[1]}</b>{m[2]}</> : text;
+};
 
 /** Cột phải: tiến độ gọi hôm nay và những người vừa vào Nguy cơ cao */
 function TodayPanel({ items, level, newly, linkState }) {
@@ -108,6 +113,8 @@ export default function Outreach() {
       && (!q || normalize(x.fullName).includes(q) || String(x.actualPhoneNumber || '').replace(/\s/g, '').includes(q.replace(/\s/g, ''))));
   }, [items, level, status, query, kept]);
   const newly = useMemo(() => items.filter((x) => x.newlyHigh), [items]);
+  // Lần đánh giá gần nhất trong danh sách, để người gọi biết số liệu mới tới đâu
+  const assessedAt = useMemo(() => items.reduce((m, x) => (x.last_predicted_at && (!m || x.last_predicted_at > m) ? x.last_predicted_at : m), null), [items]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const current = Math.min(page, pageCount);
@@ -166,7 +173,8 @@ export default function Outreach() {
 
   return (
     <div className="stack">
-      <PageHeader title={t('nav.outreach')} description={t('outreachPage.lead')}
+      <PageHeader title={t('nav.outreach')}
+        description={assessedAt ? `${t('outreachPage.lead')} ${t('outreachPage.assessedAt', { t: fmtDateTime(assessedAt, lang) })}` : t('outreachPage.lead')}
         actions={isAdmin && <RecalcMarketButton onDone={care.reload} />} />
 
       <div className="outreach-layout">
@@ -181,7 +189,6 @@ export default function Outreach() {
               <option value="all">{t('outreach.allStatuses')}</option>
               {OUTREACH.map((s) => <option key={s} value={s}>{t(`outreach.${s}`)}</option>)}
             </Select>
-            <span className="spacer" />
             <SearchBox placeholder={t('common.search')} value={query} onChange={filterBy('q')} />
           </div>
 
@@ -209,12 +216,17 @@ export default function Outreach() {
                       }}>{x.fullName}</a>
                     )}
                     phone={x.actualPhoneNumber || <span className="subtle">{t('common.noPhone')}</span>}
-                    why={reason}
+                    why={emphasize(reason)}
                     meta={`${t('outreachPage.plan', { n: x.Contract_period })} · ${contract(x)} · ${lastCall(x)}`}
-                    action={x.actualPhoneNumber && (
+                    action={x.actualPhoneNumber ? (
                       <a className={`btn ${st === 'no_response' ? 'btn-secondary' : 'btn-primary'}`} href={telOf(x.actualPhoneNumber)}>
                         <Phone size={15} aria-hidden />{st === 'no_response' ? t('outreachPage.callAgain') : t('outreachPage.call')}
                       </a>
+                    ) : (
+                      <button type="button" className="btn btn-secondary"
+                        onClick={() => navigate(`/app/members/${x._id}`, { state: { ...linkState(), edit: true } })}>
+                        <PhoneMissed size={15} aria-hidden />{t('outreachPage.addPhone')}
+                      </button>
                     )}>
                     {x.newlyHigh && <div><Tag tone="high"><TrendingUp size={12} aria-hidden />{t('outreachPage.newBadge')}</Tag></div>}
                     <ResultChips value={st} disabled={saving.has(x._id)} onChange={(v) => record(x, v)}

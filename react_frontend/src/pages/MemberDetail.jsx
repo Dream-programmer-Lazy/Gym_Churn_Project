@@ -141,7 +141,10 @@ function Metrics({ c }) {
 
 function History({ c }) {
   const { t, lang } = usePrefs();
-  const list = [...(c.predictionHistory || [])].reverse().slice(0, 8);
+  // Chỉ giữ những lần điểm hoặc mức thay đổi so với lần trước (chạy lại nhiều lần cùng kết quả không lặp dòng)
+  const changes = (c.predictionHistory || []).filter((h, i, all) => i === 0
+    || scoreOf(h.probability_percent) !== scoreOf(all[i - 1].probability_percent) || h.risk_level !== all[i - 1].risk_level);
+  const list = [...changes].reverse().slice(0, 8);
   if (!list.length) return <p className="muted card-body">{t('member.historyEmpty')}</p>;
   return (
     <table className="table">
@@ -251,11 +254,17 @@ export default function MemberDetail() {
   const detail = useApi(`/customers/${id}`, undefined, id);
   // Nhân viên chỉ tạo mã trong hạn mức tháng: biết trước để khóa nút, không bắt mở hộp thoại mới thấy
   const allowance = useApi(isAdmin || !detail.data ? null : '/offers/allowance', { region: detail.data?.region || 'vn' }, detail.data?.region);
-  const [editing, setEditing] = useState(false);
+  // Mở từ nút "Thêm số" ở Danh sách ưu tiên: mở luôn hộp sửa thông tin
+  const [editing, setEditing] = useState(() => Boolean(location.state?.edit));
   const [offering, setOffering] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState('');
   const c = detail.data;
+  // Đóng hộp sửa thì bỏ cờ edit trong lịch sử trình duyệt, để tải lại trang không tự mở lại
+  const closeEdit = () => {
+    setEditing(false);
+    if (location.state?.edit) navigate(location.pathname, { replace: true, state: { ...location.state, edit: false } });
+  };
 
   const recalc = async () => {
     if (busy) return;
@@ -333,25 +342,28 @@ export default function MemberDetail() {
         </div>
       </div>
 
-      <div className="grid-main">
+      {/* Màn hẹp: hai cột gộp thành một và xếp lại theo thứ tự (pd-*), để ô ghi kết quả nằm ngay sau "Vì sao cần gọi" */}
+      <div className="grid-main detail-grid">
         <div className="stack">
-          <Card title={level === 'high' || level === 'watch' ? t('member.whyCall') : t('level.title')}
-            description={t('member.lastAssessed', { t: fmtDateTime(c.prediction?.last_predicted_at, lang) })}>
-            <Assessment c={c} />
-            {level !== 'pending' && <Frequency c={c} />}
-          </Card>
-          <Tips c={c} />
-          <Card title={t('member.metrics')} padded={false}><Metrics c={c} /></Card>
-          <Card title={t('member.history')} padded={false}><History c={c} /></Card>
+          <div className="pd-why">
+            <Card title={level === 'high' || level === 'watch' ? t('member.whyCall') : t('level.title')}
+              description={t('member.lastAssessed', { t: fmtDateTime(c.prediction?.last_predicted_at, lang) })}>
+              <Assessment c={c} />
+              {level !== 'pending' && <Frequency c={c} />}
+            </Card>
+          </div>
+          <div className="pd-tips"><Tips c={c} /></div>
+          <div className="pd-metrics"><Card title={t('member.metrics')} padded={false}><Metrics c={c} /></Card></div>
+          <div className="pd-history"><Card title={t('member.history')} padded={false}><History c={c} /></Card></div>
         </div>
         <div className="stack">
-          <Care key={c.outreach?.updatedAt || 'none'} c={c} onChange={detail.setData} />
-          <CareLog c={c} />
-          <Offers c={c} blockText={!isAdmin && canOffer ? offerBlock : ''} />
+          <div className="pd-care"><Care key={c.outreach?.updatedAt || 'none'} c={c} onChange={detail.setData} /></div>
+          <div className="pd-log"><CareLog c={c} /></div>
+          <div className="pd-offers"><Offers c={c} blockText={!isAdmin && canOffer ? offerBlock : ''} /></div>
         </div>
       </div>
 
-      {editing && <MemberForm open customer={c} onClose={() => setEditing(false)} onSaved={() => detail.reload()} />}
+      {editing && c && <MemberForm open customer={c} onClose={closeEdit} onSaved={() => detail.reload()} />}
       {offering && <OfferDialog open customer={c} onClose={() => setOffering(false)} onCreated={() => { detail.reload(); allowance.reload(); }} />}
       <ConfirmDialog open={deleting} onClose={() => setDeleting(false)} onConfirm={remove} loading={busy === 'delete'} danger
         title={t('member.deleteTitle', { name: c.fullName })} description={t('member.deleteText')} confirmLabel={t('common.delete')} />

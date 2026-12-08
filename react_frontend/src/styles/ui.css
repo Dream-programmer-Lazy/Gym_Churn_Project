@@ -311,6 +311,8 @@
   white-space: nowrap;
 }
 .table th.is-num, .table td.is-num { text-align: right; }
+/* Số và tiền không xuống dòng giữa số và đơn vị */
+.table td.is-num { white-space: nowrap; }
 .table td { padding: 11px var(--sp-3); border-bottom: 1px solid var(--border); vertical-align: middle; }
 .table tbody tr:last-child td { border-bottom: none; }
 .table tbody tr.is-link { cursor: pointer; }

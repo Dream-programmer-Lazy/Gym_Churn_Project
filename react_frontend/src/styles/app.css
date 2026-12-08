@@ -307,7 +307,9 @@
 .outreach-main .call-list { padding: 0; }
 .outreach-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .outreach-filters .spacer { flex: 1; }
-.outreach-filters .search-input { min-width: 200px; flex: 0 1 260px; }
+.outreach-filters .search-input { min-width: 120px; flex: 1 1 120px; max-width: 280px; margin-left: auto; }
+.outreach-filters .select { min-width: 0; }
+@media (max-width: 1360px) { .outreach-layout { grid-template-columns: minmax(0, 1fr) 280px; } }
 .outreach-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; font-size: var(--fs-13); color: var(--text-2); }
 .outreach-aside { position: sticky; top: calc(var(--header-h) + var(--sp-6)); display: flex; flex-direction: column; gap: var(--sp-4); }
 .today-card { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
@@ -362,4 +364,28 @@
 @media (max-width: 520px) {
   .freq-row { grid-template-columns: minmax(0, 1fr) auto; }
   .freq-track { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* Danh sách ưu tiên trên điện thoại: ô tìm kiếm và bộ lọc mức trải hết bề ngang, đủ cao để bấm */
+@media (max-width: 640px) {
+  .outreach-filters .search-input { flex-basis: 100%; max-width: none; margin-left: 0; }
+  .outreach-filters .segmented { width: 100%; }
+  .outreach-filters .segmented-item { flex: 1; justify-content: center; height: 40px; }
+}
+.call-card-why b { color: var(--text); font-weight: 600; }
+
+/* Hồ sơ hội viên trên màn hẹp: một cột, ô ghi kết quả ngay sau "Vì sao cần gọi" */
+@media (max-width: 1100px) {
+  .detail-grid { display: flex; flex-direction: column; gap: var(--sp-5); }
+  .detail-grid > .stack { display: contents; }
+  .pd-why { order: 1; } .pd-care { order: 2; } .pd-tips { order: 3; } .pd-log { order: 4; }
+  .pd-offers { order: 5; } .pd-metrics { order: 6; } .pd-history { order: 7; }
+  .detail-grid > .stack > div:empty { display: none; }
+}
+@media (max-width: 640px) {
+  .detail-head .page-actions { width: 100%; flex-wrap: nowrap; }
+  .detail-head .page-actions > * { flex: 1 1 auto; }
+  .detail-head .page-actions > .menu-anchor { flex: none; }
+  .detail-head .page-actions .btn { height: 44px; width: 100%; justify-content: center; }
+  .detail-head .page-actions .btn-icon-only { width: 44px; }
 }

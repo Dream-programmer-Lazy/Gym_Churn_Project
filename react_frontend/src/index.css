@@ -180,6 +180,9 @@ button {
   box-shadow: var(--focus-ring);
 }
 
+/* Tránh một từ đứng trơ trọi ở dòng cuối đoạn văn */
+p { text-wrap: pretty; }
+
 ::selection {
   background: var(--accent-soft);
 }

@@ -96,7 +96,13 @@ export default function Overview() {
 
       <div className="grid-2">
         <Card title={t('overview.distTitle')}>
-          {s ? <><DistBar parts={levelParts} /><Legend parts={levelParts} lang={lang} /></> : <Skeleton height={8} />}
+          {s ? (
+            <>
+              <DistBar parts={levelParts} />
+              <Legend parts={levelParts} lang={lang} />
+              <p className="field-hint" style={{ marginTop: 12 }}>{t('level.scoreHint')}</p>
+            </>
+          ) : <Skeleton height={8} />}
         </Card>
         <Card title={t('overview.progressTitle')}
           actions={s && highTotal > 0 && <span className="num" style={{ fontWeight: 600 }}>{t('overview.coverage', { p: fmtPct(contacted, highTotal, lang) })}</span>}>
