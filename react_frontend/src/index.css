@@ -1,85 +1,101 @@
 /* =====================================================================
-   POWER GYM.AI — DESIGN TOKENS + BASE
-   Phẳng, viền 1px, không blur / gradient / glow. Chỉ popover và modal có bóng đổ.
-   Giao diện tối là mặc định; data-theme="light" trên <html> để đổi sang sáng.
+   POWER GYM.AI — DESIGN TOKENS + BASE (hướng A: "Sổ gọi của quầy lễ tân")
+   Nền kem, xanh rêu, viền phẳng 1px. Không blur / gradient / glow.
+   Chỉ popover và modal có bóng đổ nhẹ.
+   Giao diện sáng là mặc định; data-theme="dark" trên <html> để đổi sang tối.
    ===================================================================== */
 
 :root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #f7f5f0;
+  --surface: #ffffff;
+  --surface-2: #fbfaf7;
+  --surface-3: #efece5;
+  --border: #e3dfd6;
+  --border-strong: #d3cec2;
+
+  --text: #1f1d1a;
+  --text-2: #5a5650;
+  --text-3: #6b665d; /* làm đậm để chữ phụ đạt 4,5:1 trên nền kem */
+  --text-inverse: #ffffff;
+
+  --accent: #1f4d45;
+  --accent-hover: #173d37;
+  --accent-soft: #e3eeea;
+  --accent-text: #1f4d45;
+  --on-accent: #ffffff;
+
+  --high: #a3321f;
+  --high-text: #a3321f;
+  --high-soft: #f6e4df;
+  --watch: #9a6100;
+  --watch-text: #875500;
+  --watch-soft: #f6ebd6;
+  --healthy: #2f6b3f;
+  --healthy-text: #2a5f38;
+  --healthy-soft: #e2eee4;
+  --neutral-soft: #efece5;
+  --on-danger: #ffffff;
+
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+  --shadow-pop: 0 8px 24px rgba(31, 29, 26, 0.1), 0 0 0 1px var(--border-strong);
+  --overlay: rgba(31, 29, 26, 0.4);
+}
+
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --bg: #0b0c0e;
-  --surface: #111316;
-  --surface-2: #16181c;
-  --surface-3: #1c1f24;
-  --border: #23262c;
-  --border-strong: #2e3238;
+  --bg: #151412;
+  --surface: #1c1b18;
+  --surface-2: #22211d;
+  --surface-3: #2a2824;
+  --border: #302e29;
+  --border-strong: #3d3a34;
 
-  --text: #edeef0;
-  --text-2: #a1a5ad;
-  --text-3: #6b7079;
-  --text-inverse: #0b0c0e;
+  --text: #efece5;
+  --text-2: #b3aea4;
+  --text-3: #9b968c;
+  --text-inverse: #151412;
 
-  --accent: #5b7cfa;
-  --accent-hover: #7491ff;
-  --accent-soft: rgba(91, 124, 250, 0.14);
-  --accent-text: #9db0ff;
-  --on-accent: #ffffff;
+  --accent: #7fb8a8;
+  --accent-hover: #96c8ba;
+  --accent-soft: #1f3430;
+  --accent-text: #9ccfc1;
+  --on-accent: #10201c;
 
-  --high: #e5484d;
-  --high-text: #ff8589;
-  --high-soft: rgba(229, 72, 77, 0.12);
-  --watch: #f5a524;
-  --watch-text: #ffc062;
-  --watch-soft: rgba(245, 165, 36, 0.12);
-  --healthy: #30a46c;
-  --healthy-text: #4cc38a;
-  --healthy-soft: rgba(48, 164, 108, 0.12);
-  --neutral-soft: rgba(161, 165, 173, 0.12);
+  --high: #e0705a;
+  --high-text: #f0927f;
+  --high-soft: #3a211b;
+  --watch: #d9a441;
+  --watch-text: #e7b95e;
+  --watch-soft: #352a15;
+  --healthy: #6fb383;
+  --healthy-text: #8ccb9d;
+  --healthy-soft: #1d2e22;
+  --neutral-soft: #2a2824;
+  --on-danger: #1a0f0c;
 
   --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
   --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--border-strong);
   --overlay: rgba(0, 0, 0, 0.6);
 }
 
-[data-theme='light'] {
-  color-scheme: light;
-
-  --bg: #ffffff;
-  --surface: #f7f8fa;
-  --surface-2: #f1f2f4;
-  --surface-3: #e9ebee;
-  --border: #e6e8eb;
-  --border-strong: #d5d8dd;
-
-  --text: #111318;
-  --text-2: #5b616e;
-  --text-3: #8a8f98;
-  --text-inverse: #ffffff;
-
-  --accent: #3e5fe0;
-  --accent-hover: #3452c7;
-  --accent-soft: rgba(62, 95, 224, 0.1);
-  --accent-text: #3452c7;
-  --on-accent: #ffffff;
-
-  --high: #c62a2f;
-  --high-text: #b4232a;
-  --high-soft: rgba(198, 42, 47, 0.08);
-  --watch: #b26b00;
-  --watch-text: #965a00;
-  --watch-soft: rgba(178, 107, 0, 0.1);
-  --healthy: #18794e;
-  --healthy-text: #146c45;
-  --healthy-soft: rgba(24, 121, 78, 0.09);
-  --neutral-soft: rgba(91, 97, 110, 0.1);
-
-  --shadow-pop: 0 8px 24px rgba(17, 19, 24, 0.12), 0 0 0 1px var(--border);
-  --overlay: rgba(17, 19, 24, 0.4);
+/* Be Vietnam Pro không có chữ số đều cột (tnum). Riêng chữ số 0–9 lấy từ Inter, chỉ nạp cho các ký tự này
+   (unicode-range), nên chữ cái vẫn là Be Vietnam Pro và các cột số vẫn thẳng hàng. */
+@font-face {
+  font-family: 'PG Digits';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0030-0039;
 }
 
 :root {
-  --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-num: 'PG Digits', 'Be Vietnam Pro', system-ui, sans-serif;
+  --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
 
   --fs-12: 12px;
@@ -87,6 +103,7 @@
   --fs-14: 14px;
   --fs-16: 16px;
   --fs-20: 20px;
+  --fs-22: 22px;
   --fs-24: 24px;
   --fs-32: 32px;
   --fs-48: 48px;
@@ -106,9 +123,10 @@
   --r-2: 6px;
   --r-3: 8px;
 
-  --sidebar-w: 252px;
+  --sidebar-w: 264px;
   --header-h: 52px;
   --ease: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 *,
@@ -132,7 +150,6 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-feature-settings: 'cv11', 'ss01';
 }
 
 #root {
@@ -168,6 +185,7 @@ button {
 }
 
 .num {
+  font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
 }
 

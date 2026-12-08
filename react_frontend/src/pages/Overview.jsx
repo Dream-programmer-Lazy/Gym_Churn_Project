@@ -150,7 +150,7 @@ export default function Overview() {
 
           {summary.data && (
             <Card title={t('overview.compareTitle')} padded={false}>
-              <table className="table">
+              <div className="table-wrap"><table className="table">
                 <thead>
                   <tr><th>{t('market.label')}</th><th className="is-num">{t('overview.members')}</th><th className="is-num">{t('overview.share')}</th></tr>
                 </thead>
@@ -166,7 +166,7 @@ export default function Overview() {
                     );
                   })}
                 </tbody>
-              </table>
+              </table></div>
             </Card>
           )}
         </div>

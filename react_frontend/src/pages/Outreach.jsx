@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { TrendingUp } from 'lucide-react';
+import { Phone, TrendingUp } from 'lucide-react';
 import { api, errorText } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { usePrefs } from '../lib/prefs';
@@ -11,7 +11,7 @@ import { useUrlState } from '../lib/useUrlState';
 import { levelOf, mainReasonText, OUTREACH, scoreOf } from '../lib/risk';
 import { fmtNum } from '../lib/format';
 import {
-  Card, EmptyState, ErrorState, OutreachSelect, PageHeader, Pagination, RiskBadge, RiskScore, SearchBox, Segmented, Select,
+  CallCard, Card, EmptyState, ErrorState, OutreachSelect, PageHeader, Pagination, RiskBadge, RiskScore, SearchBox, Segmented, Select,
   TableSkeleton, Tag,
 } from '../ui';
 import RecalcMarketButton from './RecalcMarketButton';
@@ -105,8 +105,38 @@ export default function Outreach() {
         {!care.data && !care.error && <TableSkeleton cols={5} />}
         {care.data && filtered.length === 0 && <EmptyState title={t('outreachPage.emptyTitle')} text={t('outreachPage.emptyText')} />}
 
+        {/* Điện thoại: thẻ gọi thay cho bảng, để thấy đủ lý do, hợp đồng và đổi trạng thái mà không cuộn ngang */}
         {rows.length > 0 && (
-          <div className="table-wrap">
+          <div className="call-list only-phone">
+            {rows.map((x) => {
+              const lv = levelOf(x.risk_level);
+              const reason = mainReasonText({ factor: x.topFactor, legacy: x.mainReason }, market, t, lang);
+              return (
+                <CallCard key={x._id} score={scoreOf(x.probability_percent)} level={lv}
+                  name={<a href={`/app/members/${x._id}`} className="call-card-name" onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); open(x); }}>{x.fullName}</a>}
+                  phone={x.actualPhoneNumber || t('common.noPhone')}
+                  why={reason}
+                  meta={`${contract(x)} · ${t('outreachPage.plan', { n: x.Contract_period })}`}
+                  action={(
+                    <>
+                      {x.actualPhoneNumber && (
+                        <a className="btn btn-secondary" href={`tel:${String(x.actualPhoneNumber).replace(/\s/g, '')}`}>
+                          <Phone size={15} aria-hidden />{t('outreachPage.call')}
+                        </a>
+                      )}
+                      <OutreachSelect value={x.outreach?.status} disabled={saving === x._id}
+                        onChange={(v) => changeStatus(x, v)} label={`${t('outreach.label')}: ${x.fullName}`} />
+                    </>
+                  )}>
+                  {x.newlyHigh && <div><Tag tone="high"><TrendingUp size={11} aria-hidden />{t('outreachPage.newBadge')}</Tag></div>}
+                </CallCard>
+              );
+            })}
+          </div>
+        )}
+
+        {rows.length > 0 && (
+          <div className="table-wrap only-wide">
             <table className="table">
               <thead>
                 <tr>

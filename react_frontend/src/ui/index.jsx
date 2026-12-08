@@ -247,6 +247,29 @@ export function OutreachSelect({ value, onChange, disabled, label }) {
   );
 }
 
+/**
+ * Thẻ gọi: điểm và mức nguy cơ bên trái; tên, số điện thoại, lý do ở giữa; nút hoặc ô trạng thái bên phải
+ * (trên điện thoại xuống hàng dưới, cao 44px). name có thể là một liên kết.
+ */
+export function CallCard({ score, level, name, phone, why, meta, children, action, flat = false }) {
+  const t = useT();
+  return (
+    <article className={cx('call-card', flat && 'is-flat')}>
+      <div className="call-card-score">
+        <span className={cx('call-card-pct num', `lv-${level}`)}>{score === null || score === undefined ? '–' : `${score}%`}</span>
+        <span className={cx('call-card-level', `lv-${level}`)}>{t(`level.${level}`)}</span>
+      </div>
+      <div className="call-card-main">
+        <div className="call-card-head">{name}{phone && <span className="call-card-phone num">{phone}</span>}</div>
+        {why && <p className="call-card-why">{why}</p>}
+        {meta && <p className="call-card-meta">{meta}</p>}
+        {children}
+      </div>
+      {action && <div className="call-card-act">{action}</div>}
+    </article>
+  );
+}
+
 /* ------------------------------ Layout bits ------------------------------ */
 export function PageHeader({ title, description, actions, children }) {
   return (
@@ -342,7 +365,7 @@ export function Pagination({ page, pageCount, onChange }) {
 }
 
 export function Avatar({ text, size = 28 }) {
-  return <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.4 }}>{text}</span>;
+  return <span className="avatar" style={{ width: size, height: size, fontSize: Math.max(12, Math.round(size * 0.42)) }}>{text}</span>;
 }
 
 /* ------------------------------ Copy ------------------------------ */

@@ -7,6 +7,7 @@ import { DICTIONARY } from './copy';
  * Lưu trong localStorage để mở lại vẫn giữ.
  */
 const PrefsContext = createContext(null);
+const THEME_KEY = 'pg.ui-theme';
 
 const read = (key, allowed, fallback) => {
   try {
@@ -21,11 +22,13 @@ const lookup = (dict, key) => key.split('.').reduce((o, k) => (o == null ? o : o
 
 export function PrefsProvider({ children }) {
   const [lang, setLang] = useState(() => read('pg.lang', ['vi', 'en'], 'vi'));
-  const [theme, setTheme] = useState(() => read('pg.theme', ['dark', 'light'], 'dark'));
+  // Khóa mới 'pg.ui-theme' (đổi từ 'pg.theme' khi chuyển sang mặc định sáng): bản cũ tự ghi 'dark' cho mọi người,
+  // nên không đọc lại khóa cũ. Ai chủ động chọn tối sau lần đổi này thì vẫn được giữ.
+  const [theme, setTheme] = useState(() => read(THEME_KEY, ['dark', 'light'], 'light'));
   const [market, setMarket] = useState(() => read('pg.market', ['vn', 'global'], 'vn'));
 
   useEffect(() => { localStorage.setItem('pg.lang', lang); document.documentElement.lang = lang; }, [lang]);
-  useEffect(() => { localStorage.setItem('pg.theme', theme); document.documentElement.dataset.theme = theme; }, [theme]);
+  useEffect(() => { localStorage.setItem(THEME_KEY, theme); localStorage.removeItem('pg.theme'); document.documentElement.dataset.theme = theme; }, [theme]);
   useEffect(() => { localStorage.setItem('pg.market', market); }, [market]);
 
   const t = useCallback((key, vars) => {

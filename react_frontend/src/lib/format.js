@@ -1,6 +1,8 @@
 /** ĐỊNH DẠNG SỐ, TIỀN, NGÀY THEO NGÔN NGỮ */
 
 const locale = (lang) => (lang === 'en' ? 'en-US' : 'vi-VN');
+// Ngày tiếng Anh theo kiểu ngày/tháng/năm (en-GB) để không nhầm với 10/14/2026 kiểu Mỹ
+const dateLocale = (lang) => (lang === 'en' ? 'en-GB' : 'vi-VN');
 
 export const fmtNum = (n, lang, digits = 1) => {
   if (n === null || n === undefined || Number.isNaN(Number(n))) return '–';
@@ -30,12 +32,12 @@ export const addOnMoney = (modelValue, market, lang) =>
 
 export const fmtDate = (d, lang) => {
   if (!d) return '–';
-  return new Date(d).toLocaleDateString(locale(lang), { day: '2-digit', month: '2-digit', year: 'numeric' });
+  return new Date(d).toLocaleDateString(dateLocale(lang), { day: '2-digit', month: '2-digit', year: 'numeric' });
 };
 
 export const fmtDateTime = (d, lang) => {
   if (!d) return '–';
-  return new Date(d).toLocaleString(locale(lang), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return new Date(d).toLocaleString(dateLocale(lang), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 
 /** "3 ngày trước" / "3 days ago" */

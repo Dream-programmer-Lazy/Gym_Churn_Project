@@ -50,39 +50,41 @@ export default function Login() {
 
   return (
     <div className="auth-page">
-      <div className="auth-card">
-        <div className="row" style={{ justifyContent: 'space-between' }}>
-          <Link to="/" aria-label="Power Gym.AI"><Logo /></Link>
-          <Segmented size="sm" label={t('common.language')} value={lang} onChange={setLang}
-            options={[{ value: 'vi', label: 'VI' }, { value: 'en', label: 'EN' }]} />
-        </div>
-        <h1 className="auth-title">{t('login.title')}</h1>
-        <p className="auth-sub">{t('login.subtitle')}</p>
+      <header className="auth-top">
+        <Link to="/" className="brand-link" aria-label={t('login.home')}><Logo /></Link>
+        <Segmented size="sm" label={t('common.language')} value={lang} onChange={setLang}
+          options={[{ value: 'vi', label: 'VI' }, { value: 'en', label: 'EN' }]} />
+      </header>
+      <main className="auth-main">
+        <div className="auth-card">
+          <h1 className="auth-title">{t('login.title')}</h1>
+          <p className="auth-sub">{t('login.subtitle')}</p>
 
-        <form className="auth-form" onSubmit={submit} noValidate>
-          {error && <ErrorState message={error} />}
-          <Field label={t('login.username')} htmlFor="username">
-            <Input id="username" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoFocus required />
-          </Field>
-          <Field label={t('login.password')} htmlFor="password">
-            <div className="pw-wrap">
-              <Input id="password" type={show ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password" required />
-              <IconButton className="pw-toggle" icon={show ? EyeOff : Eye} label={show ? t('login.hide') : t('login.show')}
-                type="button" onClick={() => setShow((s) => !s)} />
-            </div>
-          </Field>
-          <Button variant="primary" size="lg" type="submit" loading={loading} disabled={!username.trim() || !password}>
-            {loading ? t('login.submitting') : t('login.submit')}
-          </Button>
-          {slow && <p className="field-hint" role="status">{t('login.slow')}</p>}
-        </form>
+          <form className="auth-form" onSubmit={submit} noValidate>
+            {error && <ErrorState message={error} />}
+            <Field label={t('login.username')} htmlFor="username">
+              <Input id="username" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoFocus required />
+            </Field>
+            <Field label={t('login.password')} htmlFor="password">
+              <div className="pw-wrap">
+                <Input id="password" type={show ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password" required />
+                <IconButton className="pw-toggle" icon={show ? EyeOff : Eye} label={show ? t('login.hide') : t('login.show')}
+                  type="button" onClick={() => setShow((s) => !s)} />
+              </div>
+            </Field>
+            <Button variant="primary" size="lg" type="submit" loading={loading} disabled={!username.trim() || !password}>
+              {loading ? t('login.submitting') : t('login.submit')}
+            </Button>
+            {slow && <p className="field-hint" role="status">{t('login.slow')}</p>}
+          </form>
 
-        <div className="auth-foot">
-          <span>{t('login.noAccount')}</span>
-          <Link to="/"><ArrowLeft size={14} aria-hidden /> {t('login.home')}</Link>
+          <div className="auth-foot">
+            <span>{t('login.noAccount')}</span>
+            <Link to="/"><ArrowLeft size={14} aria-hidden /> {t('login.home')}</Link>
+          </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

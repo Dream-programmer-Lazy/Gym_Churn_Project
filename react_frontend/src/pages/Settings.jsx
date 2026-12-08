@@ -131,7 +131,7 @@ export default function SettingsPage() {
         {users.error && !users.data && <div className="card-body"><ErrorState message={users.error} onRetry={users.reload} /></div>}
         {!users.data && !users.error && <TableSkeleton rows={3} cols={4} />}
         {users.data && (
-          <table className="table">
+          <div className="table-wrap"><table className="table">
             <thead>
               <tr><th>{t('settings.colName')}</th><th>{t('settings.colUsername')}</th><th>{t('settings.colRole')}</th><th>{t('settings.colCreated')}</th><th /></tr>
             </thead>
@@ -151,7 +151,7 @@ export default function SettingsPage() {
                 );
               })}
             </tbody>
-          </table>
+          </table></div>
         )}
       </Card>
 

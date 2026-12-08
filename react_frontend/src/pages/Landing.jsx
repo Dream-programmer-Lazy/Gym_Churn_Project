@@ -1,176 +1,179 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  ArrowRight, BarChart3, Check, Gift, ListChecks, ShieldCheck, Upload, UserCog, Users, Activity,
-} from 'lucide-react';
+import { ArrowRight, Check, Gift, LayoutDashboard, ListChecks, LogIn, Phone, Users } from 'lucide-react';
 import { usePrefs } from '../lib/prefs';
 import { useAuth, homeFor } from '../lib/auth';
-import { actionsFor, factorText } from '../lib/risk';
-import { addOnMoney, fmtNum } from '../lib/format';
-import { OutreachPill, RiskBadge, RiskScore, Segmented, Tag, ScoreTicks } from '../ui';
+import { CallCard, Segmented } from '../ui';
 import Logo from '../layout/Logo';
 
 /**
- * TRANG GIỚI THIỆU SẢN PHẨM (công khai)
- * Khu "Xem trước" dùng 3 hồ sơ mẫu có sẵn kết quả, cùng cách diễn giải với sản phẩm thật. Không gọi API.
+ * TRANG GIỚI THIỆU (công khai), theo mẫu hướng A "Sổ gọi của quầy lễ tân".
+ * Mọi hội viên trên trang là dữ liệu giả, viết sẵn; trang không gọi API.
+ * Chữ nằm trong copy.js (landing.*). Đoạn bọc trong ** ** được in đậm.
  */
+
+/** "**3 tuần** chưa đến" -> [<b>3 tuần</b>, " chưa đến"] */
+const rich = (s) => s.split('**').map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part));
+
+
+/** Ba thẻ gọi ở khung app mẫu phần đầu trang */
+const HERO_CALLS = [
+  { name: 'Mai Thu Lan', phone: '0903 418 270', score: 79, level: 'high', why: 'hero1Why', meta: 'hero1Meta' },
+  { name: 'Trương Hữu Vinh', phone: '0918 552 064', score: 78, level: 'high', why: 'hero2Why', result: 'resNoAnswer', again: true },
+  { name: 'Tạ Phương Thư', phone: '0937 106 815', score: 64, level: 'watch', why: 'hero3Why', meta: 'hero3Meta' },
+];
+
+/** Ba hội viên mẫu ở khu "Xem thử một hội viên" */
 const CASES = [
-  {
-    key: 'drop', labelKey: 'landing.caseDrop', name: 'Nguyễn Minh Anh', level: 'high', score: 82,
-    profile: { Age: 27, Contract_period: 6, Month_to_end_contract: 2, Lifetime: 4, total: 3.1, now: 1.2, addOn: 150 },
-    factors: [
-      { field: 'frequency_trend', state: 'down', value: 1.2, total: 3.1, mean: 1.8 },
-      { field: 'Lifetime', state: 'low', value: 4 },
-      { field: 'Avg_additional_charges_total', state: 'low', value: 150 },
-    ],
-    protective: [{ field: 'Contract_period', state: 'high', value: 6 }],
-    offer: { d: 10, p: 6, v: 14 },
-  },
-  {
-    key: 'expiring', labelKey: 'landing.caseExpiring', name: 'Trần Quốc Bảo', level: 'watch', score: 64,
-    profile: { Age: 34, Contract_period: 1, Month_to_end_contract: 0, Lifetime: 2, total: 2.1, now: 2.0, addOn: 260 },
-    factors: [
-      { field: 'Month_to_end_contract', state: 'low', value: 0 },
-      { field: 'Contract_period', state: 'low', value: 1 },
-      { field: 'Lifetime', state: 'low', value: 2 },
-    ],
-    protective: [{ field: 'frequency_trend', state: 'stable_high', value: 2.0, total: 2.1, mean: 1.8 }],
-    offer: { d: 10, p: 3, v: 14 },
-  },
-  {
-    key: 'steady', labelKey: 'landing.caseSteady', name: 'Lê Thu Hà', level: 'healthy', score: 9,
-    profile: { Age: 41, Contract_period: 12, Month_to_end_contract: 8, Lifetime: 26, total: 3.0, now: 3.4, addOn: 820 },
-    factors: [],
-    protective: [
-      { field: 'frequency_trend', state: 'up', value: 3.4, total: 3.0, mean: 1.8 },
-      { field: 'Lifetime', state: 'high', value: 26 },
-      { field: 'Month_to_end_contract', state: 'high', value: 8 },
-    ],
-    offer: null,
-  },
+  { key: 'drop', label: 'caseDrop', name: 'Mai Thu Lan', phone: '0903 418 270', score: 79, level: 'high',
+    weeks: [3, 2, 3, 2, 3, 2, 2, 1, 1, 0, 0, 0], reasons: 3, script: 3 },
+  { key: 'exp', label: 'caseExpiring', name: 'Tạ Phương Thư', phone: '0937 106 815', score: 64, level: 'watch',
+    weeks: [2, 3, 2, 3, 2, 2, 3, 2, 3, 2, 2, 3], reasons: 3, script: 3 },
+  { key: 'steady', label: 'caseSteady', name: 'Nguyễn Đức Anh', phone: '0912 640 381', score: 18, level: 'healthy',
+    weeks: [3, 4, 3, 3, 4, 3, 3, 4, 3, 3, 3, 4], reasons: 3, script: 2 },
 ];
+const WEEK_MAX = 4;
 
-const HERO_ROWS = [
-  { name: 'Nguyễn Minh Anh', phone: '0901 234 567', level: 'high', score: 82, factor: { field: 'frequency_trend', state: 'down', value: 1.2, total: 3.1 }, status: 'none' },
-  { name: 'Phạm Gia Huy', phone: '0912 845 120', level: 'high', score: 76, factor: { field: 'Month_to_end_contract', state: 'low', value: 1 }, status: 'contacted' },
-  { name: 'Trần Quốc Bảo', phone: '0938 112 406', level: 'watch', score: 64, factor: { field: 'Month_to_end_contract', state: 'low', value: 0 }, status: 'scheduled' },
-  { name: 'Đỗ Khánh Linh', phone: '0977 301 559', level: 'watch', score: 55, factor: { field: 'Lifetime', state: 'low', value: 2 }, status: 'none' },
-];
-
-function HeroProduct() {
-  const { t, lang } = usePrefs();
+function ResultChips({ on }) {
+  const { t } = usePrefs();
   return (
-    <div className="lp-frame" aria-label={t('landing.heroCaption')}>
-      <div className="lp-frame-bar">
-        <span className="lp-frame-title"><ListChecks size={14} aria-hidden /> {t('nav.outreach')}</span>
-        <Tag>{t('common.sample')}</Tag>
+    <div className="chips">
+      {['resTalked', 'resLater', 'resNoAnswer'].map((k) => (
+        <span key={k} className={k === on ? 'chip is-on' : 'chip'}>{t(`landing.${k}`)}</span>
+      ))}
+    </div>
+  );
+}
+
+/** Thẻ gọi mẫu: dùng CallCard chung, chỉ để xem, không bấm được */
+function SampleCall({ name, phone, score, level, why, meta, result, again, quiet, flat }) {
+  const { t } = usePrefs();
+  return (
+    <CallCard flat={flat} score={score} level={level} name={<span className="call-card-name">{name}</span>} phone={phone}
+      why={rich(why)} meta={meta}
+      action={(
+        <span className={`btn btn-md lp-static ${quiet ? 'btn-secondary' : 'btn-primary'}`}>
+          <Phone size={15} aria-hidden />{again ? t('landing.callAgain') : t('landing.call')}
+        </span>
+      )}>
+      {result && <ResultChips on={result} />}
+    </CallCard>
+  );
+}
+
+function HeroApp() {
+  const { t } = usePrefs();
+  return (
+    <div className="lp-app" role="img" aria-label={t('landing.appAria')}>
+      <div className="lp-app-side" aria-hidden>
+        <span className="lp-app-mark"><Logo size={24} markOnly /></span>
+        <span className="is-on"><ListChecks size={16} /></span>
+        <span><Users size={16} /></span>
+        <span><Gift size={16} /></span>
       </div>
-      <div className="table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>{t('outreachPage.colMember')}</th>
-              <th>{t('outreachPage.colRisk')}</th>
-              <th className="lp-hide-sm">{t('outreachPage.colReason')}</th>
-              <th>{t('outreachPage.colStatus')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {HERO_ROWS.map((r) => (
-              <tr key={r.name}>
-                <td><div className="cell-name">{r.name}</div><div className="cell-sub num">{r.phone}</div></td>
-                <td><div className="row" style={{ gap: 10 }}><RiskBadge level={r.level} size="sm" /><RiskScore score={r.score} level={r.level} /></div></td>
-                <td className="cell-reason lp-hide-sm">{factorText(r.factor, 'vn', t, lang)}</td>
-                <td><OutreachPill status={r.status} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="lp-app-main" aria-hidden>
+        <div className="lp-app-head">
+          <span className="lp-app-title">{t('nav.outreach')}</span>
+          <span className="lp-app-progress num">{t('landing.appProgress')}</span>
+        </div>
+        <div className="lp-progress"><i style={{ width: '27%' }} /></div>
+        <div className="lp-seg">
+          <span className="is-on">{t('level.high')} <span className="num subtle">45</span></span>
+          <span>{t('level.watch')} <span className="num subtle">196</span></span>
+        </div>
+        {HERO_CALLS.map((c) => (
+          <SampleCall key={c.name} {...c} why={t(`landing.${c.why}`)} meta={c.meta && t(`landing.${c.meta}`)} />
+        ))}
       </div>
     </div>
   );
 }
 
-function Sandbox() {
-  const { t, lang } = usePrefs();
-  const [key, setKey] = useState('drop');
-  const c = CASES.find((x) => x.key === key);
-  const p = c.profile;
-  const actions = actionsFor(c.level, c.factors, t);
-  const metric = (label, value) => (
-    <div className="lp-metric"><span className="lp-metric-label">{label}</span><span className="lp-metric-value num">{value}</span></div>
-  );
+function MemberDemo() {
+  const { t } = usePrefs();
+  const [idx, setIdx] = useState(0);
+  const tabs = useRef([]);
+  const c = CASES[idx];
+  const p = (k) => t(`landing.${c.key}${k}`);
+  const weeks = t('landing.weeks').split(',');
+
+  const select = (i, focus) => {
+    setIdx(i);
+    if (focus) tabs.current[i]?.focus();
+  };
+  const onKey = (e, i) => {
+    const n = CASES.length;
+    const next = { ArrowRight: (i + 1) % n, ArrowDown: (i + 1) % n, ArrowLeft: (i - 1 + n) % n, ArrowUp: (i - 1 + n) % n, Home: 0, End: n - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    select(next, true);
+  };
 
   return (
-    <div className="lp-sandbox">
-      <div className="lp-sandbox-tabs">
-        <Segmented label={t('landing.previewTitle')} value={key} onChange={setKey}
-          options={CASES.map((x) => ({ value: x.key, label: t(x.labelKey) }))} />
+    <>
+      <div className="lp-tabs" role="tablist" aria-label={t('landing.demoTabs')}>
+        {CASES.map((x, i) => (
+          <button key={x.key} ref={(el) => { tabs.current[i] = el; }} type="button" role="tab" id={`lp-tab-${x.key}`}
+            aria-selected={i === idx} aria-controls="lp-demo-panel" tabIndex={i === idx ? 0 : -1}
+            className="lp-tab" onClick={() => select(i, false)} onKeyDown={(e) => onKey(e, i)}>
+            <i className={`lp-tab-dot bg-${x.level}`} aria-hidden />{t(`landing.${x.label}`)}
+          </button>
+        ))}
       </div>
-      <div className="lp-sandbox-body">
-        <div className="lp-profile">
-          <div className="section-label">{t('landing.profile')}</div>
-          <div className="lp-profile-name">{c.name}</div>
-          <div className="lp-metrics">
-            {metric(t('field.age'), t('common.years', { n: p.Age }))}
-            {metric(t('field.plan'), t('common.months', { n: p.Contract_period }))}
-            {metric(t('field.monthsLeft'), t('common.months', { n: p.Month_to_end_contract }))}
-            {metric(t('field.memberFor'), t('common.months', { n: p.Lifetime }))}
-            {metric(t('field.freqTotal'), t('common.perWeek', { n: fmtNum(p.total, lang) }))}
-            {metric(t('field.freqNow'), t('common.perWeek', { n: fmtNum(p.now, lang) }))}
-            {metric(t('field.addOn'), addOnMoney(p.addOn, 'vn', lang))}
+      <div key={c.key} id="lp-demo-panel" className="lp-demo" role="tabpanel" aria-labelledby={`lp-tab-${c.key}`} tabIndex={0}>
+        <div className="lp-panel">
+          <SampleCall flat name={c.name} phone={c.phone} score={c.score} level={c.level}
+            why={p('Why')} meta={p('Meta')} quiet={c.level === 'healthy'} />
+          <div className="lp-panel-sec">
+            <span className="lp-panel-title">{t('landing.demoWhy')}</span>
+            <ul className={`lp-reasons bar-${c.level}`}>
+              {Array.from({ length: c.reasons }, (_, i) => <li key={i}><span>{rich(p(`R${i + 1}`))}</span></li>)}
+            </ul>
           </div>
-        </div>
-
-        <div className="lp-result" aria-live="polite">
-          <div className="lp-result-head">
-            <div>
-              <div className="section-label">{t('level.title')}</div>
-              <div className="row" style={{ gap: 12 }}>
-                <span className="lp-score num">{c.score}%</span>
-                <RiskBadge level={c.level} />
-              </div>
+          <div className="lp-panel-sec">
+            <div className="lp-panel-row">
+              <span className="lp-panel-title">{t('landing.demoChart')}</span>
+              <span className="lp-label subtle">{t('landing.demoChartSub')}</span>
             </div>
-            <div className="lp-scale" title={t('level.scoreHint')}>
-              <div className="score-scale"><div className={`score-scale-fill fill-${c.level}`} style={{ width: `${c.score}%` }} /></div>
-              <ScoreTicks />
+            <div className="lp-chart" role="img" aria-label={t('landing.demoChartAria', { list: c.weeks.join(', ') })}>
+              {c.weeks.map((v, i) => {
+                const tone = v === 0 ? 'high' : (c.level === 'high' && i >= 7 ? 'watch' : 'accent');
+                return (
+                  <div key={i} aria-hidden>
+                    <span className={v === 0 ? 'lp-label num lv-high' : 'lp-label num muted'}>{v}</span>
+                    <b className={`bg-${tone}`} style={{ height: v === 0 ? 2 : (v / WEEK_MAX) * 76 }} />
+                  </div>
+                );
+              })}
             </div>
-          </div>
-
-          {c.factors.length > 0 && (
-            <div>
-              <div className="section-label">{t('landing.reasons')}</div>
-              <ul className="reason-list">
-                {c.factors.map((f) => (
-                  <li key={f.field} className="reason"><span className={`reason-marker marker-${c.level}`} />{factorText(f, 'vn', t, lang)}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {c.protective.length > 0 && (
-            <div>
-              <div className="section-label">{t('landing.strengths')}</div>
-              <ul className="reason-list">
-                {c.protective.map((f) => (
-                  <li key={f.field} className="reason"><span className="reason-marker marker-healthy" />{factorText(f, 'vn', t, lang)}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <div>
-            <div className="section-label">{t('landing.actions')}</div>
-            <ol className="action-list">{actions.map((a) => <li key={a}>{a}</li>)}</ol>
-          </div>
-          <div className="lp-offer">
-            <Gift size={16} aria-hidden />
-            <div>
-              <div className="lp-offer-title">{t('landing.suggestedOffer')}</div>
-              <div className="muted">{c.offer ? t('landing.offerLine', c.offer) : t('landing.noOffer')}</div>
+            <div className="lp-chart-x lp-label subtle" aria-hidden>
+              {weeks.map((w) => <span key={w}>{w}</span>)}
             </div>
           </div>
         </div>
+        <div className="lp-panel">
+          <span className="lp-panel-title">{t('landing.script')}</span>
+          <ol className="lp-script">
+            {Array.from({ length: c.script }, (_, i) => <li key={i}><span>{p(`S${i + 1}`)}</span></li>)}
+          </ol>
+          <div className="lp-panel-sec">
+            <span className="lp-label muted">{t('landing.logResult')}</span>
+            <ResultChips />
+          </div>
+        </div>
       </div>
-      <p className="lp-note">{t('landing.previewNote')}</p>
+    </>
+  );
+}
+
+function LoginCta({ user, to, label }) {
+  const { t } = usePrefs();
+  return (
+    <div className="lp-cta-block">
+      <div className="lp-ctas">
+        <Link to={to} className="btn btn-primary btn-lg"><LogIn size={16} aria-hidden />{label}</Link>
+      </div>
+      {!user && <p className="lp-note">{t('landing.noAccount')}</p>}
     </div>
   );
 }
@@ -180,128 +183,148 @@ export default function Landing() {
   const { user } = useAuth();
   const loginTo = user ? homeFor(user) : '/login';
   // Đã đăng nhập: mọi nút đều ghi "Vào ứng dụng" thay vì "Đăng nhập"
-  const loginLabel = user ? t('landing.openApp') : t('landing.ctaLogin');
+  const loginLabel = user ? t('landing.openApp') : t('landing.login');
+  const [creditsA, creditsB] = t('landing.credits').split('{link}');
 
-  const how = [
-    { Icon: Upload, title: 'landing.how1Title', text: 'landing.how1Text' },
-    { Icon: Activity, title: 'landing.how2Title', text: 'landing.how2Text' },
-    { Icon: ListChecks, title: 'landing.how3Title', text: 'landing.how3Text' },
-  ];
-  const features = [
-    { Icon: ShieldCheck, title: 'landing.f1Title', text: 'landing.f1Text' },
-    { Icon: ListChecks, title: 'landing.f2Title', text: 'landing.f2Text' },
-    { Icon: Gift, title: 'landing.f3Title', text: 'landing.f3Text' },
-    { Icon: BarChart3, title: 'landing.f4Title', text: 'landing.f4Text' },
-  ];
+  const morning = [1, 2, 3];
   const roles = [
-    { Icon: UserCog, title: 'landing.roleAdminTitle', items: ['landing.roleAdmin1', 'landing.roleAdmin2', 'landing.roleAdmin3', 'landing.roleAdmin4'] },
-    { Icon: Users, title: 'landing.roleStaffTitle', items: ['landing.roleStaff1', 'landing.roleStaff2', 'landing.roleStaff3', 'landing.roleStaff4'] },
+    { Icon: LayoutDashboard, title: 'adminTitle', who: 'adminWho', items: ['admin1', 'admin2', 'admin3'] },
+    { Icon: ListChecks, title: 'staffTitle', who: 'staffWho', items: ['staff1', 'staff2', 'staff3'] },
   ];
 
   return (
     <div className="lp">
-      <header className="lp-nav">
-        <div className="lp-container lp-nav-inner">
-          <a href="#top" aria-label="Power Gym.AI"><Logo /></a>
-          <nav className="lp-links" aria-label="Power Gym.AI">
-            <a href="#how">{t('landing.navHow')}</a>
-            <a href="#features">{t('landing.navFeatures')}</a>
-            <a href="#preview">{t('landing.navPreview')}</a>
-            <a href="#roles">{t('landing.navRoles')}</a>
+      <header>
+        <div className="lp-wrap lp-nav">
+          <a href="#top" className="lp-brand" aria-label="Power Gym.AI"><Logo /></a>
+          <nav className="lp-links" aria-label={t('landing.navAria')}>
+            <a href="#buoi-sang">{t('landing.navMorning')}</a>
+            <a href="#xem-thu">{t('landing.navDemo')}</a>
+            <a href="#vai-tro">{t('landing.navRoles')}</a>
           </nav>
           <div className="lp-nav-right">
             <Segmented size="sm" label={t('common.language')} value={lang} onChange={setLang}
               options={[{ value: 'vi', label: 'VI' }, { value: 'en', label: 'EN' }]} />
-            <Link to={loginTo} className="btn btn-secondary btn-sm">{user ? t('landing.openApp') : t('landing.login')}</Link>
+            <Link to={loginTo} className="btn btn-secondary btn-md">{loginLabel}</Link>
           </div>
+        </div>
+
+        <div className="lp-wrap lp-hero" id="top">
+          <div className="lp-hero-text">
+            <h1 className="lp-h1">{t('landing.title')}</h1>
+            <p className="lp-lead">{t('landing.lead')}</p>
+            <div className="lp-cta-block">
+              <div className="lp-ctas">
+                <Link to={loginTo} className="btn btn-primary btn-lg">{loginLabel}</Link>
+                <a href="#buoi-sang" className="btn btn-ghost btn-lg lp-ghost">{t('landing.ctaMorning')} <ArrowRight size={16} className="lp-arrow" aria-hidden /></a>
+              </div>
+              {!user && <p className="lp-note">{t('landing.noAccount')}</p>}
+            </div>
+          </div>
+          <HeroApp />
         </div>
       </header>
 
-      <main id="top">
-        <section className="lp-hero">
-          <div className="lp-container">
-            <p className="lp-eyebrow">{t('landing.eyebrow')}</p>
-            <h1 className="lp-title">{t('landing.title')}</h1>
-            <p className="lp-lead">{t('landing.lead')}</p>
-            <div className="lp-cta">
-              <a href="#preview" className="btn btn-primary btn-lg">{t('landing.ctaPreview')} <ArrowRight size={16} aria-hidden /></a>
-              <Link to={loginTo} className="btn btn-secondary btn-lg">{loginLabel}</Link>
+      <main>
+        <section className="lp-sec lp-sec-alt" id="buoi-sang" aria-labelledby="lp-h-morning">
+          <div className="lp-wrap">
+            <div className="lp-sec-head">
+              <h2 className="lp-h2" id="lp-h-morning">{t('landing.morningTitle')}</h2>
+              <p className="lp-p">{t('landing.morningLead')}</p>
             </div>
-            <HeroProduct />
-          </div>
-        </section>
-
-        <section className="lp-section" id="how">
-          <div className="lp-container">
-            <h2 className="lp-h2">{t('landing.howTitle')}</h2>
-            <p className="lp-sub">{t('landing.howLead')}</p>
-            <ol className="lp-steps">
-              {how.map(({ Icon, title, text }, i) => (
-                <li key={title} className="lp-step">
-                  <div className="lp-step-head"><span className="lp-step-num num">0{i + 1}</span><Icon size={18} aria-hidden /></div>
-                  <h3 className="lp-h3">{t(title)}</h3>
-                  <p className="muted">{t(text)}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        <section className="lp-section" id="features">
-          <div className="lp-container">
-            <h2 className="lp-h2">{t('landing.featuresTitle')}</h2>
-            <div className="lp-features">
-              {features.map(({ Icon, title, text }) => (
-                <div key={title} className="lp-feature">
-                  <Icon size={18} className="lp-feature-icon" aria-hidden />
-                  <h3 className="lp-h3">{t(title)}</h3>
-                  <p className="muted">{t(text)}</p>
-                </div>
+            <div className="lp-steps">
+              {morning.map((n) => (
+                <article key={n} className="lp-step">
+                  <span className="lp-step-time num">{t(`landing.m${n}Time`)}</span>
+                  <h3 className="lp-h3">{t(`landing.m${n}Title`)}</h3>
+                  <p className="lp-p">{t(`landing.m${n}Text`)}</p>
+                </article>
               ))}
             </div>
           </div>
         </section>
 
-        <section className="lp-section" id="preview">
-          <div className="lp-container">
-            <p className="lp-eyebrow">{t('landing.previewEyebrow')}</p>
-            <h2 className="lp-h2">{t('landing.previewTitle')}</h2>
-            <p className="lp-sub">{t('landing.previewLead')}</p>
-            <Sandbox />
+        <section className="lp-sec" id="xem-thu" aria-labelledby="lp-h-demo">
+          <div className="lp-wrap">
+            <div className="lp-sec-head">
+              <h2 className="lp-h2" id="lp-h-demo">{t('landing.demoTitle')}</h2>
+              <p className="lp-p">{t('landing.demoLead')}</p>
+            </div>
+            <MemberDemo />
           </div>
         </section>
 
-        <section className="lp-section" id="roles">
-          <div className="lp-container">
-            <h2 className="lp-h2">{t('landing.rolesTitle')}</h2>
+        <section className="lp-sec lp-sec-alt" id="vai-tro" aria-labelledby="lp-h-roles">
+          <div className="lp-wrap">
+            <div className="lp-sec-head">
+              <h2 className="lp-h2" id="lp-h-roles">{t('landing.rolesTitle')}</h2>
+              <p className="lp-p">{t('landing.rolesLead')}</p>
+            </div>
             <div className="lp-roles">
-              {roles.map(({ Icon, title, items }) => (
-                <div key={title} className="lp-role">
-                  <div className="lp-role-head"><Icon size={18} aria-hidden /><h3 className="lp-h3">{t(title)}</h3></div>
+              {roles.map(({ Icon, title, who, items }, i) => (
+                <article key={title} className="lp-role">
+                  <div className="lp-role-who">
+                    <span className="lp-role-badge"><Icon size={18} aria-hidden /></span>
+                    <div><h3 className="lp-h3">{t(`landing.${title}`)}</h3><p className="lp-note">{t(`landing.${who}`)}</p></div>
+                  </div>
                   <ul className="lp-checks">
-                    {items.map((k) => <li key={k}><Check size={15} aria-hidden />{t(k)}</li>)}
+                    {items.map((k) => <li key={k}><Check size={16} aria-hidden /><span>{rich(t(`landing.${k}`))}</span></li>)}
                   </ul>
-                </div>
+                  {i === 0 ? (
+                    <div className="lp-kpis" role="img" aria-label={t('landing.kpiAria')}>
+                      <div aria-hidden><span className="lp-label muted">{t('level.high')}</span><span className="lp-kpi num lv-high">45</span></div>
+                      <div aria-hidden><span className="lp-label muted">{t('level.watch')}</span><span className="lp-kpi num lv-watch">196</span></div>
+                      <div aria-hidden><span className="lp-label muted">{t('landing.calledWeek')}</span><span className="lp-kpi num">38</span></div>
+                    </div>
+                  ) : (
+                    <div className="lp-budget" role="img" aria-label={t('landing.budgetAria')}>
+                      <div className="lp-budget-row" aria-hidden><span className="muted">{t('landing.budget')}</span><b className="num">{t('landing.budgetValue')}</b></div>
+                      <div className="lp-progress" aria-hidden><i style={{ width: '37.5%' }} /></div>
+                    </div>
+                  )}
+                </article>
               ))}
             </div>
+            <figure className="lp-photo lp-roles-photo">
+              <img src="/landing/phong-tap-may-chay.webp" width="1600" height="1067" loading="lazy" decoding="async" alt={t('landing.imgTreadmill')} />
+            </figure>
           </div>
         </section>
 
-        <section className="lp-section lp-final">
-          <div className="lp-container lp-final-inner">
-            <div>
-              <h2 className="lp-h2">{t('landing.ctaTitle')}</h2>
-              <p className="lp-sub">{t('landing.ctaText')}</p>
+        <section className="lp-sec" aria-labelledby="lp-h-close">
+          <div className="lp-wrap lp-close">
+            <div className="lp-close-text">
+              <h2 className="lp-h2" id="lp-h-close">{t('landing.closeTitle')}</h2>
+              <p className="lp-p">{t('landing.closeText')}</p>
+              <LoginCta user={user} to={loginTo} label={loginLabel} />
             </div>
-            <Link to={loginTo} className="btn btn-primary btn-lg">{loginLabel} <ArrowRight size={16} aria-hidden /></Link>
+            <figure className="lp-photo lp-close-photo">
+              <img src="/landing/gia-ta-nang-som.webp" width="1400" height="933" loading="lazy" decoding="async" alt={t('landing.imgDumbbells')} />
+            </figure>
           </div>
         </section>
       </main>
 
-      <footer className="lp-footer">
-        <div className="lp-container lp-footer-inner">
-          <Logo size={18} />
-          <span className="subtle">{t('landing.footer')}</span>
+      <footer className="lp-foot">
+        <div className="lp-wrap">
+          <div className="lp-foot-in">
+            <div className="lp-foot-col"><Logo size={20} /><span className="lp-note">{t('landing.footTag')}</span></div>
+            <span className="lp-foot-sp" />
+            <div className="lp-foot-col">
+              <span className="lp-label">{t('landing.footAbout')}</span>
+              <a href="#buoi-sang">{t('landing.navMorning')}</a>
+              <a href="#xem-thu">{t('landing.navDemo')}</a>
+              <a href="#vai-tro">{t('landing.navRoles')}</a>
+            </div>
+            <div className="lp-foot-col">
+              <span className="lp-label">{t('landing.footAccount')}</span>
+              <Link to={loginTo}>{loginLabel}</Link>
+            </div>
+          </div>
+          <div className="lp-foot-bottom">
+            <span>{creditsA}<a href="https://www.pexels.com/license/" target="_blank" rel="noreferrer">{t('landing.creditsLink')}</a>{creditsB}</span>
+            <span>{t('landing.copyright', { year: new Date().getFullYear() })}</span>
+          </div>
         </div>
       </footer>
     </div>
