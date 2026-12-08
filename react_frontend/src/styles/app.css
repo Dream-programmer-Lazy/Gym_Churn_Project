@@ -309,7 +309,7 @@
 .outreach-filters .spacer { flex: 1; }
 .outreach-filters .search-input { min-width: 120px; flex: 1 1 120px; max-width: 280px; margin-left: auto; }
 .outreach-filters .select { min-width: 0; }
-@media (max-width: 1360px) { .outreach-layout { grid-template-columns: minmax(0, 1fr) 280px; } }
+@media (max-width: 1360px) { .outreach-layout { grid-template-columns: minmax(0, 1fr) 272px; } }
 .outreach-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; font-size: var(--fs-13); color: var(--text-2); }
 .outreach-aside { position: sticky; top: calc(var(--header-h) + var(--sp-6)); display: flex; flex-direction: column; gap: var(--sp-4); }
 .today-card { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }

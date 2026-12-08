@@ -189,7 +189,7 @@ export default function Outreach() {
               <option value="all">{t('outreach.allStatuses')}</option>
               {OUTREACH.map((s) => <option key={s} value={s}>{t(`outreach.${s}`)}</option>)}
             </Select>
-            <SearchBox placeholder={t('common.search')} value={query} onChange={filterBy('q')} />
+            <SearchBox placeholder={t('outreachPage.search')} value={query} onChange={filterBy('q')} />
           </div>
 
           {care.error && !care.data && <Card><ErrorState message={care.error} onRetry={care.reload} /></Card>}
