@@ -11,7 +11,7 @@
 const vi = {
   brand: { name: 'Power Gym.AI', tagline: 'Phần mềm giữ chân hội viên cho phòng tập' },
   common: {
-    save: 'Lưu', cancel: 'Hủy', close: 'Đóng', back: 'Quay lại', more: 'Thao tác khác', retry: 'Thử lại', edit: 'Sửa', delete: 'Xóa',
+    undo: 'Hoàn tác', save: 'Lưu', cancel: 'Hủy', close: 'Đóng', back: 'Quay lại', more: 'Thao tác khác', retry: 'Thử lại', edit: 'Sửa', delete: 'Xóa',
     copy: 'Sao chép', copied: 'Đã sao chép', search: 'Tìm theo tên hoặc số điện thoại', all: 'Tất cả',
     loading: 'Đang tải…', saving: 'Đang lưu…', export: 'Xuất CSV', months: '{n} tháng',
     perWeek: '{n} buổi/tuần', years: '{n} tuổi', noPhone: 'Chưa có số điện thoại', optional: 'Không bắt buộc',
@@ -25,7 +25,7 @@ const vi = {
     title: 'Đánh giá nguy cơ rời bỏ', score: 'Điểm nguy cơ', scoreHint: 'Thang 0–100%. Từ 70% là Nguy cơ cao, từ 50% là Cần lưu ý.',
   },
   outreach: {
-    none: 'Chưa liên hệ', contacted: 'Đã liên hệ', scheduled: 'Hẹn quay lại', renewed: 'Đã gia hạn', no_response: 'Không phản hồi',
+    none: 'Chưa liên hệ', contacted: 'Đã nói chuyện', scheduled: 'Hẹn quay lại', renewed: 'Đã gia hạn', no_response: 'Không nghe máy',
     label: 'Trạng thái chăm sóc', allStatuses: 'Mọi trạng thái',
   },
   market: { vn: 'Việt Nam', global: 'Quốc tế', label: 'Thị trường' },
@@ -120,7 +120,12 @@ const vi = {
     colMember: 'Hội viên', colRisk: 'Đánh giá', colReason: 'Lý do chính', colContract: 'Hợp đồng', colStatus: 'Trạng thái chăm sóc',
     contractLeft: 'Còn {n} tháng', contractEnds: 'Hết hạn tháng này', plan: 'Gói {n} tháng',
     newBadge: 'Mới', emptyTitle: 'Không có hội viên nào cần ưu tiên', emptyText: 'Mọi hội viên đang ở mức Ổn định, hoặc bộ lọc chưa khớp ai.',
-    statusSaved: 'Đã cập nhật trạng thái cho {name}.',
+    resultSaved: 'Đã ghi “{s}” cho {name}.', resultCleared: 'Đã bỏ kết quả gọi của {name}.',
+    callAgain: 'Gọi lại', neverCalled: 'Chưa gọi lần nào', lastCall: '{s}, {t}', logFor: 'Ghi kết quả cuộc gọi: {name}',
+    todayTitle: 'Hôm nay', todayOf: '/ {n} người đã có kết quả gọi',
+    todayHint: 'Đếm hội viên {level} được ghi kết quả trong hôm nay.',
+    movedTitle: '{n} người mới vào Nguy cơ cao', movedText: 'So với lần đánh giá trước. Nên gọi trong tuần này.',
+    shown: 'Đang hiện {a}–{b} / {n} người',
   },
 
   membersPage: {
@@ -135,13 +140,17 @@ const vi = {
     deleted: 'Đã xóa hội viên.',
     lastAssessed: 'Đánh giá lúc {t}', notAssessed: 'Hội viên chưa được đánh giá.',
     reasons: 'Lý do chính', noReasons: 'Không có yếu tố nào nổi bật làm tăng nguy cơ.', strengths: 'Điểm tích cực',
-    checkData: 'Số liệu cần kiểm tra', actions: 'Nên làm trong tuần này',
-    metrics: 'Chỉ số hội viên', history: 'Lịch sử đánh giá', historyEmpty: 'Chưa có lịch sử.',
-    care: 'Chăm sóc', careCurrent: 'Trạng thái hiện tại', careUpdate: 'Cập nhật trạng thái', careNote: 'Ghi chú',
-    careNotePh: 'Ví dụ: đã gọi, hẹn thứ Bảy quay lại tập với PT', careSave: 'Lưu trạng thái', careSaved: 'Đã cập nhật trạng thái chăm sóc.',
+    checkData: 'Số liệu cần kiểm tra',
+    metrics: 'Hồ sơ tập luyện', history: 'Lịch sử đánh giá', historyEmpty: 'Chưa có lịch sử.',
+    careNote: 'Ghi chú',
+    careNotePh: 'Ví dụ: đã gọi, hẹn thứ Bảy quay lại tập với PT', careSave: 'Lưu kết quả', careSaved: 'Đã cập nhật trạng thái chăm sóc.',
     careLog: 'Nhật ký chăm sóc', careLogEmpty: 'Chưa có lần liên hệ nào.',
     offers: 'Ưu đãi đã cấp', offersEmpty: 'Chưa cấp ưu đãi nào.', copyMessage: 'Sao chép tin nhắn', expires: 'Hạn {d}',
     notFound: 'Không tìm thấy hội viên.',
+    whyCall: 'Vì sao cần gọi', tips: 'Gợi ý khi gọi', scoreRule: 'Từ 70% là Nguy cơ cao, từ 50% là Cần lưu ý.',
+    freqTitle: 'Số buổi đến phòng', freqScale: 'Thang 0–7 buổi/tuần', freqUsual: 'Trung bình trước đây', freqNow: 'Tháng này', freqGym: 'Mức chung của phòng',
+    logTitle: 'Ghi kết quả cuộc gọi', careNone: 'Chưa chọn kết quả. Bấm lại nút đang chọn để bỏ chọn.', careWill: 'Sẽ ghi: {s}',
+    callPhone: 'Gọi {p}', memberFor: 'Hội viên {n} tháng', leftShort: 'còn {n} tháng',
   },
 
   field: {
@@ -248,7 +257,7 @@ const vi = {
 const en = {
   brand: { name: 'Power Gym.AI', tagline: 'Member retention software for gyms' },
   common: {
-    save: 'Save', cancel: 'Cancel', close: 'Close', back: 'Back', more: 'More actions', retry: 'Retry', edit: 'Edit', delete: 'Delete',
+    undo: 'Undo', save: 'Save', cancel: 'Cancel', close: 'Close', back: 'Back', more: 'More actions', retry: 'Retry', edit: 'Edit', delete: 'Delete',
     copy: 'Copy', copied: 'Copied', search: 'Search by name or phone', all: 'All',
     loading: 'Loading…', saving: 'Saving…', export: 'Export CSV', months: '{n} months', months_one: '{n} month',
     perWeek: '{n} visits/week', years: '{n} years', noPhone: 'No phone number', optional: 'Optional',
@@ -262,7 +271,7 @@ const en = {
     title: 'Retention Risk', score: 'Risk score', scoreHint: 'Scale 0–100%. 70% and above is High Risk, 50% and above is Watchlist.',
   },
   outreach: {
-    none: 'Not contacted', contacted: 'Contacted', scheduled: 'Visit scheduled', renewed: 'Renewed', no_response: 'No response',
+    none: 'Not contacted', contacted: 'Talked', scheduled: 'Visit scheduled', renewed: 'Renewed', no_response: 'No answer',
     label: 'Outreach status', allStatuses: 'All statuses',
   },
   market: { vn: 'Vietnam', global: 'International', label: 'Market' },
@@ -361,7 +370,12 @@ const en = {
     colMember: 'Member', colRisk: 'Assessment', colReason: 'Main reason', colContract: 'Contract', colStatus: 'Outreach status',
     contractLeft: '{n} months left', contractLeft_one: '{n} month left', contractEnds: 'Ends this month', plan: '{n}-month plan',
     newBadge: 'New', emptyTitle: 'No members need priority outreach', emptyText: 'Everyone is Healthy, or no one matches the filters.',
-    statusSaved: 'Status updated for {name}.',
+    resultSaved: 'Logged “{s}” for {name}.', resultCleared: 'Cleared the call result for {name}.',
+    callAgain: 'Call again', neverCalled: 'Not called yet', lastCall: '{s}, {t}', logFor: 'Log call result: {name}',
+    todayTitle: 'Today', todayOf: '/ {n} with a call result', todayHint: '{level} members with a result logged today.',
+    movedTitle: '{n} people just moved to High Risk', movedTitle_one: '1 person just moved to High Risk',
+    movedText: 'Compared with the previous assessment. Worth calling this week.',
+    shown: 'Showing {a}–{b} of {n}',
   },
 
   membersPage: {
@@ -376,13 +390,18 @@ const en = {
     deleted: 'Member deleted.',
     lastAssessed: 'Assessed {t}', notAssessed: 'This member has not been assessed yet.',
     reasons: 'Main reasons', noReasons: 'No factor stands out as increasing risk.', strengths: 'Positive signals',
-    checkData: 'Data to double-check', actions: 'This week',
-    metrics: 'Member data', history: 'Assessment history', historyEmpty: 'No history yet.',
-    care: 'Outreach', careCurrent: 'Current status', careUpdate: 'Update status', careNote: 'Note',
-    careNotePh: 'For example: called, booked a PT session on Saturday', careSave: 'Save status', careSaved: 'Outreach status updated.',
+    checkData: 'Data to double-check',
+    metrics: 'Training profile', history: 'Assessment history', historyEmpty: 'No history yet.',
+    careNote: 'Note',
+    careNotePh: 'For example: called, booked a PT session on Saturday', careSave: 'Save result', careSaved: 'Outreach status updated.',
     careLog: 'Outreach log', careLogEmpty: 'No outreach logged yet.',
     offers: 'Offers issued', offersEmpty: 'No offers issued yet.', copyMessage: 'Copy message', expires: 'Expires {d}',
     notFound: 'Member not found.',
+    whyCall: 'Why call', tips: 'Call tips', scoreRule: '70% and above is High Risk, 50% and above is Watchlist.',
+    freqTitle: 'Gym visits', freqScale: 'Scale 0–7 visits/week', freqUsual: 'Usual average', freqNow: 'This month', freqGym: 'Gym average',
+    logTitle: 'Log a call', careNone: 'No result chosen. Tap the selected button again to clear it.', careWill: 'Will log: {s}',
+    callPhone: 'Call {p}', memberFor: 'Member for {n} months', memberFor_one: 'Member for {n} month',
+    leftShort: '{n} months left', leftShort_one: '{n} month left',
   },
 
   field: {
@@ -463,7 +482,10 @@ const en = {
       stable_low: 'Only about {c} visits a week, below the typical {m}',
       stable_high: 'Steady at about {c} visits a week, above the typical {m}',
     },
-    Month_to_end_contract: { low: 'Contract ends in {v} months', lowZero: 'Contract ends this month', high: '{v} months left on contract' },
+    Month_to_end_contract: {
+      low: 'Contract ends in {v} months', low_one: 'Contract ends in {v} month', lowZero: 'Contract ends this month',
+      high: '{v} months left on contract', high_one: '{v} month left on contract',
+    },
     Contract_period: { low: 'On a short {v}-month plan', high: 'On a long {v}-month plan' },
     Lifetime: { low: 'New member, {v} months so far', high: 'Member for {v} months' },
     Avg_additional_charges_total: { low: 'Low add-on spend, about {v} a month', high: 'Regular add-on spend, about {v} a month' },

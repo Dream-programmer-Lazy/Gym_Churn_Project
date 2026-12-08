@@ -36,7 +36,8 @@ export const factorText = (f, market, t, lang) => {
     return t('factor.Month_to_end_contract.lowZero');
   }
   const v = f.field === 'Avg_additional_charges_total' ? addOnMoney(f.value, market, lang) : n(f.value, 0);
-  return t(`factor.${f.field}.${f.state}`, { v });
+  // n để chọn dạng số ít tiếng Anh (khóa _one), vd. "1 month"
+  return t(`factor.${f.field}.${f.state}`, { v, n: v });
 };
 
 /** Câu lý do chính của 1 hội viên: ưu tiên yếu tố có cấu trúc, nếu dữ liệu cũ thì lấy tiêu đề câu tiếng Việt đã lưu */

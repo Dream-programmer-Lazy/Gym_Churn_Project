@@ -456,6 +456,11 @@ a.call-card-name:hover { text-decoration: underline; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text-2); font-size: var(--fs-12); font-weight: 500; white-space: nowrap; }
 .chip.is-on { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent); }
+button.chip { cursor: pointer; transition: background-color 0.12s var(--ease), border-color 0.12s var(--ease), transform 0.1s var(--ease-out); }
+button.chip:hover:not(:disabled):not(.is-on) { border-color: var(--text-3); color: var(--text); }
+button.chip:active:not(:disabled) { transform: scale(0.97); }
+button.chip:disabled { opacity: 0.55; cursor: default; }
+button.chip:focus-visible { box-shadow: var(--focus-ring); }
 @media (max-width: 640px) {
   .call-card { flex-wrap: wrap; gap: 10px 12px; }
   .call-card-score { width: auto; flex-direction: row; align-items: baseline; gap: 8px; }
@@ -463,8 +468,5 @@ a.call-card-name:hover { text-decoration: underline; }
   .call-card-act { width: 100%; flex-direction: row; align-items: stretch; }
   .call-card-act > * { flex: 1; }
   .call-card-act .btn, .call-card-act .select { height: 44px; }
+  button.chip { height: 36px; padding: 0 12px; font-size: var(--fs-13); }
 }
-
-/* Chỉ hiện ở máy tính / chỉ hiện trên điện thoại */
-@media (max-width: 640px) { .only-wide { display: none !important; } }
-@media (min-width: 641px) { .only-phone { display: none !important; } }

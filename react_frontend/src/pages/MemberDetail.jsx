@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { AlertTriangle, ArrowLeft, Gift, Pencil, RefreshCw, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Gift, Pencil, Phone, RefreshCw, Trash2 } from 'lucide-react';
 import { api, errorText } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { usePrefs } from '../lib/prefs';
 import { useApi } from '../lib/useApi';
 import { canAffordOffer } from '../lib/offers';
 import { actionsFor, factorText, flagText, levelOf, scoreOf } from '../lib/risk';
-import { addOnMoney, fmtDate, fmtDateTime, fmtMoney, fmtNum, fmtRelative } from '../lib/format';
+import { addOnMoney, fmtDate, fmtDateTime, fmtMoney, fmtNum } from '../lib/format';
 import {
-  Button, Card, ConfirmDialog, CopyButton, EmptyState, ErrorState, Field, MoreMenu, OfferCode, OutreachPill, OutreachSelect, RiskBadge,
+  Button, Card, ConfirmDialog, CopyButton, EmptyState, ErrorState, Field, MoreMenu, OfferCode, OutreachPill, ResultChips, RiskBadge,
   Skeleton, Textarea,
   ScoreTicks,
 } from '../ui';
@@ -32,7 +32,6 @@ function Assessment({ c }) {
     : (p.reasons || []).map((r) => ({ key: r, text: r.split('. ')[0], sub: r.split('. ').slice(1).join('. ') }));
   const strengths = (p.protective || []).map((f) => ({ key: f.field, text: factorText(f, market, t, lang) }));
   const flags = (p.flags || []).filter((f) => f.code);
-  const actions = actionsFor(level, factors, t);
 
   return (
     <div className="assessment">
@@ -42,7 +41,7 @@ function Assessment({ c }) {
         <div><RiskBadge level={level} /></div>
         <div className="score-scale" title={t('level.scoreHint')}><div className={`score-scale-fill fill-${level}`} style={{ width: `${score}%` }} /></div>
         <ScoreTicks />
-        <div className="field-hint">{t('member.lastAssessed', { t: fmtRelative(p.last_predicted_at, lang) })}</div>
+        <div className="field-hint">{t('member.scoreRule')}</div>
       </div>
       <div className="stack" style={{ gap: 20 }}>
         <div>
@@ -71,12 +70,51 @@ function Assessment({ c }) {
             <div><div style={{ color: 'var(--text)', fontWeight: 500 }}>{t('member.checkData')}</div>{flags.map((f) => <div key={f.field + f.code}>{flagText(f, t)}</div>)}</div>
           </div>
         )}
-        <div>
-          <div className="section-label">{t('member.actions')}</div>
-          <ol className="action-list">{actions.map((a) => <li key={a}>{a}</li>)}</ol>
-        </div>
       </div>
     </div>
+  );
+}
+
+/** So số buổi tập: trung bình trước đây và tháng này (thang 0–7 buổi/tuần) */
+function Frequency({ c }) {
+  const { t, lang } = usePrefs();
+  const usual = Number(c.Avg_class_frequency_total) || 0;
+  const now = Number(c.Avg_class_frequency_current_month) || 0;
+  const drop = now < usual * 0.7;
+  // Mức chung của phòng lấy từ yếu tố tần suất trong lần đánh giá (nếu có)
+  const p = c.prediction || {};
+  const freqFactor = [...(p.factors || []), ...(p.protective || [])]
+    .find((f) => ['frequency_trend', 'Avg_class_frequency_current_month', 'Avg_class_frequency_total'].includes(f.field) && f.mean !== undefined);
+  const gym = freqFactor ? Number(freqFactor.mean) : null;
+  const low = gym !== null && now < gym;
+  const rows = [
+    [t('member.freqUsual'), usual, 'fill-accent'],
+    [t('member.freqNow'), now, drop || low ? 'fill-high' : 'fill-accent'],
+    ...(gym !== null ? [[t('member.freqGym'), gym, 'fill-neutral']] : []),
+  ];
+  return (
+    <div className="freq">
+      <div className="freq-head"><span className="section-label">{t('member.freqTitle')}</span><span className="field-hint">{t('member.freqScale')}</span></div>
+      {rows.map(([label, v, fill]) => (
+        <div key={label} className="freq-row">
+          <span className="freq-label">{label}</span>
+          <span className="freq-track" aria-hidden><span className={`freq-fill ${fill}`} style={{ width: `${Math.min(100, Math.max(1, (v / 7) * 100))}%` }} /></span>
+          <span className={`freq-value num${fill === 'fill-high' ? ' lv-high' : ''}`}>{t('common.perWeek', { n: fmtNum(v, lang) })}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Tips({ c }) {
+  const { t } = usePrefs();
+  const level = levelOf(c.prediction?.risk_level);
+  const actions = actionsFor(level, c.prediction?.factors || [], t);
+  if (!actions.length) return null;
+  return (
+    <Card title={t('member.tips')}>
+      <ol className="action-list">{actions.map((a) => <li key={a}>{a}</li>)}</ol>
+    </Card>
   );
 }
 
@@ -88,8 +126,6 @@ function Metrics({ c }) {
     [t('field.monthsLeft'), t('common.months', { n: fmtNum(c.Month_to_end_contract, lang, 0) })],
     [t('field.memberFor'), t('common.months', { n: fmtNum(c.Lifetime, lang, 0) })],
     [t('field.age'), t('common.years', { n: c.Age })],
-    [t('field.freqTotal'), t('common.perWeek', { n: fmtNum(c.Avg_class_frequency_total, lang) })],
-    [t('field.freqNow'), t('common.perWeek', { n: fmtNum(c.Avg_class_frequency_current_month, lang) })],
     [t('field.addOn'), addOnMoney(c.Avg_additional_charges_total, market, lang)],
   ];
   return (
@@ -126,8 +162,9 @@ function History({ c }) {
 }
 
 function Care({ c, onChange }) {
-  const { t, lang } = usePrefs();
-  const [status, setStatus] = useState(c.outreach?.status || 'none');
+  const { t } = usePrefs();
+  const current = c.outreach?.status || 'none';
+  const [status, setStatus] = useState(current);
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -145,18 +182,27 @@ function Care({ c, onChange }) {
     }
   };
 
+  const unchanged = status === current && !note.trim();
   return (
-    <Card title={t('member.care')} actions={<OutreachPill status={c.outreach?.status || 'none'} />}>
-      <div className="stack" style={{ gap: 12 }}>
-        <Field label={t('member.careUpdate')}>
-          <OutreachSelect value={status} onChange={setStatus} />
-        </Field>
+    <Card title={t('member.logTitle')} actions={<OutreachPill status={current} />}>
+      <div className="stack" style={{ gap: 14 }}>
+        <ResultChips value={status} onChange={setStatus} label={t('member.logTitle')} />
         <Field label={t('member.careNote')} optional htmlFor="care-note">
           <Textarea id="care-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('member.careNotePh')} maxLength={1000} />
         </Field>
-        <div><Button variant="primary" onClick={save} loading={saving}>{t('member.careSave')}</Button></div>
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <span className="field-hint">{status === 'none' ? t('member.careNone') : t('member.careWill', { s: t(`outreach.${status}`) })}</span>
+          <Button variant="primary" onClick={save} loading={saving} disabled={unchanged}>{t('member.careSave')}</Button>
+        </div>
       </div>
-      <div className="section-label" style={{ marginTop: 24 }}>{t('member.careLog')}</div>
+    </Card>
+  );
+}
+
+function CareLog({ c }) {
+  const { t, lang } = usePrefs();
+  return (
+    <Card title={t('member.careLog')}>
       {(c.outreachLog || []).length === 0 ? <p className="muted">{t('member.careLogEmpty')}</p> : (
         <ol className="timeline">
           {c.outreachLog.slice(0, 20).map((e, i) => (
@@ -212,6 +258,7 @@ export default function MemberDetail() {
   const c = detail.data;
 
   const recalc = async () => {
+    if (busy) return;
     setBusy('recalc');
     try {
       const res = await api.post(`/customers/${id}/rescore`);
@@ -260,32 +307,46 @@ export default function MemberDetail() {
           <h1 className="detail-name">{c.fullName} <RiskBadge level={level} /></h1>
           <div className="detail-meta">
             <span className="num">{c.actualPhoneNumber || t('common.noPhone')}</span>
+            <span className="num">{t('common.years', { n: c.Age })}</span>
+            <span className="num">{t('member.memberFor', { n: fmtNum(c.Lifetime, lang, 0) })}</span>
+            <span className="num">{t('outreachPage.plan', { n: c.Contract_period })}, {t('member.leftShort', { n: fmtNum(c.Month_to_end_contract, lang, 0) })}</span>
             <span>{t(`market.${c.region || 'vn'}`)}</span>
-            <span>{t('outreachPage.plan', { n: c.Contract_period })}</span>
-            <span>{t('member.lastAssessed', { t: fmtDate(c.prediction?.last_predicted_at, lang) })}</span>
           </div>
         </div>
         <div className="page-actions">
-          <Button icon={RefreshCw} onClick={recalc} loading={busy === 'recalc'}>{t('member.recalc')}</Button>
-          <Button icon={Pencil} onClick={() => setEditing(true)}>{t('member.editInfo')}</Button>
+          <Button variant="ghost" icon={Pencil} onClick={() => setEditing(true)}>{t('member.editInfo')}</Button>
           {/* Nút bị khóa không nhận rê chuột, nên đặt lời giải thích trên lớp bọc ngoài */}
           <span title={offerBlock || undefined}>
-            <Button variant="primary" icon={Gift} onClick={() => setOffering(true)} disabled={Boolean(offerBlock) || offerLoading}>
+            <Button icon={Gift} onClick={() => setOffering(true)} disabled={Boolean(offerBlock) || offerLoading}>
               {t('member.createOffer')}
             </Button>
           </span>
-          {isAdmin && <MoreMenu label={t('common.more')} items={[{ label: t('common.delete'), icon: Trash2, danger: true, onClick: () => setDeleting(true) }]} />}
+          {c.actualPhoneNumber && (
+            <a className="btn btn-primary" href={`tel:${String(c.actualPhoneNumber).replace(/[^\d+]/g, '')}`}>
+              <Phone size={15} aria-hidden />{t('member.callPhone', { p: c.actualPhoneNumber })}
+            </a>
+          )}
+          <MoreMenu label={t('common.more')} items={[
+            { label: busy === 'recalc' ? t('common.loading') : t('member.recalc'), icon: RefreshCw, onClick: recalc },
+            ...(isAdmin ? [{ label: t('common.delete'), icon: Trash2, danger: true, onClick: () => setDeleting(true) }] : []),
+          ]} />
         </div>
       </div>
 
       <div className="grid-main">
         <div className="stack">
-          <Card title={t('level.title')}><Assessment c={c} /></Card>
+          <Card title={level === 'high' || level === 'watch' ? t('member.whyCall') : t('level.title')}
+            description={t('member.lastAssessed', { t: fmtDateTime(c.prediction?.last_predicted_at, lang) })}>
+            <Assessment c={c} />
+            {level !== 'pending' && <Frequency c={c} />}
+          </Card>
+          <Tips c={c} />
           <Card title={t('member.metrics')} padded={false}><Metrics c={c} /></Card>
           <Card title={t('member.history')} padded={false}><History c={c} /></Card>
         </div>
         <div className="stack">
           <Care key={c.outreach?.updatedAt || 'none'} c={c} onChange={detail.setData} />
+          <CareLog c={c} />
           <Offers c={c} blockText={!isAdmin && canOffer ? offerBlock : ''} />
         </div>
       </div>

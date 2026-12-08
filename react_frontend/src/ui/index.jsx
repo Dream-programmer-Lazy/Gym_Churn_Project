@@ -6,7 +6,6 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertCircle, Check, ChevronLeft, ChevronRight, Copy, Inbox, Loader2, MoreHorizontal, Search, X } from 'lucide-react';
 import { useT } from '../lib/prefs';
-import { OUTREACH } from '../lib/risk';
 
 const cx = (...parts) => parts.filter(Boolean).join(' ');
 
@@ -237,13 +236,19 @@ export function Tabs({ tabs, value, onChange }) {
   );
 }
 
-export function OutreachSelect({ value, onChange, disabled, label }) {
+/** Kết quả cuộc gọi bấm một chạm. Bấm lại nút đang chọn để bỏ chọn (về "Chưa liên hệ"). */
+const CALL_RESULTS = ['contacted', 'scheduled', 'no_response', 'renewed'];
+export function ResultChips({ value, onChange, disabled, label }) {
   const t = useT();
   return (
-    <Select value={value || 'none'} onChange={(e) => onChange(e.target.value)} disabled={disabled} aria-label={label || t('outreach.label')}
-      className={cx('select-sm', `select-status-${value || 'none'}`)}>
-      {OUTREACH.map((s) => <option key={s} value={s}>{t(`outreach.${s}`)}</option>)}
-    </Select>
+    <div className="chips" role="group" aria-label={label || t('outreach.label')}>
+      {CALL_RESULTS.map((s) => (
+        <button key={s} type="button" className={cx('chip', value === s && 'is-on')} aria-pressed={value === s}
+          disabled={disabled} onClick={() => onChange(value === s ? 'none' : s)}>
+          {t(`outreach.${s}`)}
+        </button>
+      ))}
+    </div>
   );
 }
 
