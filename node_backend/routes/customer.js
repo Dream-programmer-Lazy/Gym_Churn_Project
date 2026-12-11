@@ -102,7 +102,7 @@ router.post('/', verifyToken, async (req, res) => {
 const LIST_EXCLUDE = [
     '-password', '-username', '-admin_message', '-expectedStartDate',
     '-predictionHistory', '-outreachLog', '-prediction.warnings', '-prediction.protective', '-prediction.flags',
-    '-gender', '-Near_Location', '-Partner', '-Promo_friends', '-Phone', '-Group_visits', '-actual_churn', '-__v',
+    '-gender', '-Near_Location', '-Partner', '-Promo_friends', '-Phone', '-Avg_additional_charges_total', '-actual_churn', '-__v',
 ].join(' ');
 
 router.get('/', verifyToken, async (req, res) => {
@@ -527,7 +527,7 @@ router.post('/rescore', verifyToken, requireAdmin, async (req, res) => {
 /* ===================== CHI TIẾT 1 HỘI VIÊN (đặt cuối để không che các đường dẫn cố định ở trên) ===================== */
 const OUTREACH_LOG_LIMIT = 100;
 const DETAIL_EXCLUDE = '-password -username -admin_message -expectedStartDate -gender -Near_Location -Partner '
-    + '-Promo_friends -Phone -Group_visits -actual_churn -__v';
+    + '-Promo_friends -Phone -Avg_additional_charges_total -actual_churn -__v';
 
 const loadDetail = async (id) => {
     const customer = await Customer.findById(id).select(DETAIL_EXCLUDE).lean();

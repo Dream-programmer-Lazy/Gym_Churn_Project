@@ -25,11 +25,6 @@ export const fmtMoney = (value, currency, lang) => {
 
 export const currencyOf = (market) => (market === 'global' ? 'USD' : 'VND');
 
-/** Chi tiêu thêm: mô hình VN lưu nghìn đồng, Quốc tế lưu USD */
-export const MONEY_SCALE = { vn: 1000, global: 1 };
-export const addOnMoney = (modelValue, market, lang) =>
-  fmtMoney((Number(modelValue) || 0) * MONEY_SCALE[market], currencyOf(market), lang);
-
 export const fmtDate = (d, lang) => {
   if (!d) return '–';
   return new Date(d).toLocaleDateString(dateLocale(lang), { day: '2-digit', month: '2-digit', year: 'numeric' });

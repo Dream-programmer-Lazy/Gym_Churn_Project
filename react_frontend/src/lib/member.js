@@ -2,14 +2,12 @@
  * DỮ LIỆU HỘI VIÊN: gói tập theo thị trường, kiểm tra form, đổi đơn vị, file CSV mẫu.
  * Tên trường gửi lên API giữ nguyên như backend; giao diện chỉ hiển thị nhãn dễ đọc.
  */
-import { MONEY_SCALE } from './format';
-
 export const PLANS = { vn: [1, 3, 6, 12], global: [1, 6, 12] };
 export const MAX_FREQ = 7;
 
 export const emptyValues = () => ({
   fullName: '', actualPhoneNumber: '', Age: '', Contract_period: '', Month_to_end_contract: '',
-  Lifetime: '', Avg_class_frequency_total: '', Avg_class_frequency_current_month: '', Avg_additional_charges_total: '',
+  Lifetime: '', Avg_class_frequency_total: '', Avg_class_frequency_current_month: '', Group_visits: '',
 });
 
 export const parseNum = (x) => {
@@ -26,8 +24,8 @@ export const parseMoney = (x) => {
   return s === '' ? NaN : Number(s);
 };
 
-/** Hồ sơ từ API -> giá trị form (tiền VN: nghìn đồng -> đồng) */
-export const toFormValues = (c, market) => ({
+/** Hồ sơ từ API -> giá trị form */
+export const toFormValues = (c) => ({
   fullName: c.fullName || '',
   actualPhoneNumber: c.actualPhoneNumber || '',
   Age: c.Age ?? '',
@@ -36,8 +34,7 @@ export const toFormValues = (c, market) => ({
   Lifetime: c.Lifetime ?? '',
   Avg_class_frequency_total: c.Avg_class_frequency_total ?? '',
   Avg_class_frequency_current_month: c.Avg_class_frequency_current_month ?? '',
-  Avg_additional_charges_total: c.Avg_additional_charges_total === undefined
-    ? '' : Math.round(Number(c.Avg_additional_charges_total) * MONEY_SCALE[market]),
+  Group_visits: c.Group_visits === 0 || c.Group_visits === 1 ? c.Group_visits : '',
 });
 
 /** Giá trị form -> body API */
@@ -51,7 +48,7 @@ export const toPayload = (v, market) => ({
   Lifetime: parseNum(v.Lifetime),
   Avg_class_frequency_total: parseNum(v.Avg_class_frequency_total),
   Avg_class_frequency_current_month: parseNum(v.Avg_class_frequency_current_month),
-  Avg_additional_charges_total: parseMoney(v.Avg_additional_charges_total) / MONEY_SCALE[market],
+  Group_visits: v.Group_visits === 0 || v.Group_visits === 1 ? v.Group_visits : null,
 });
 
 /** Kiểm tra form, trả về { field: message } */
@@ -77,9 +74,7 @@ export const validate = (v, t) => {
   num('Lifetime', { integer: true });
   num('Avg_class_frequency_total', { max: MAX_FREQ });
   num('Avg_class_frequency_current_month', { max: MAX_FREQ });
-  const money = parseMoney(v.Avg_additional_charges_total);
-  if (v.Avg_additional_charges_total === '' || v.Avg_additional_charges_total === null) e.Avg_additional_charges_total = t('field.required');
-  else if (Number.isNaN(money)) e.Avg_additional_charges_total = t('field.notNumber');
+  if (v.Group_visits !== 0 && v.Group_visits !== 1) e.Group_visits = t('field.required');
   return e;
 };
 
@@ -103,22 +98,22 @@ export const downloadCsv = (filename, header, rows) => {
   URL.revokeObjectURL(url);
 };
 
-/** Tiêu đề cột file mẫu (backend nhận cả tiêu đề này lẫn tên trường gốc). Tiền VN tính bằng nghìn đồng. */
+/** Tiêu đề cột file mẫu (backend nhận cả tiêu đề này lẫn tên trường gốc như Group_visits, Full_name). */
 export const TEMPLATE = {
   vn: {
     header: ['Họ tên', 'Số điện thoại', 'Tuổi', 'Gói tập (tháng)', 'Số tháng còn lại', 'Số tháng là hội viên',
-      'Buổi/tuần trung bình', 'Buổi/tuần tháng này', 'Chi tiêu thêm/tháng (nghìn đồng)'],
+      'Buổi/tuần trung bình', 'Buổi/tuần tháng này', 'Lớp nhóm (0/1)'],
     rows: [
-      ['Nguyễn Văn An', '0901234567', 24, 1, 1, 3, 2.1, 0.6, 350],
-      ['Trần Thị Bích', '0912345678', 35, 12, 9, 20, 3.0, 3.2, 820],
+      ['Nguyễn Văn An', '0901234567', 24, 1, 1, 3, 2.1, 0.6, 0],
+      ['Trần Thị Bích', '0912345678', 35, 12, 9, 20, 3.0, 3.2, 1],
     ],
   },
   global: {
     header: ['Full name', 'Phone', 'Age', 'Plan (months)', 'Months left', 'Member for (months)',
-      'Average visits per week', 'Visits per week this month', 'Add-on spend per month (USD)'],
+      'Average visits per week', 'Visits per week this month', 'Group classes (0/1)'],
     rows: [
-      ['John Carter', '+1 555 0100', 29, 1, 1, 2, 1.8, 0.7, 45],
-      ['Emma Wilson', '+1 555 0101', 34, 12, 8, 26, 2.9, 3.1, 160],
+      ['John Carter', '+1 555 0100', 29, 1, 1, 2, 1.8, 0.7, 0],
+      ['Emma Wilson', '+1 555 0101', 34, 12, 8, 26, 2.9, 3.1, 1],
     ],
   },
 };

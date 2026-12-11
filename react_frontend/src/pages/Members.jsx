@@ -1,16 +1,17 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowDown, ArrowUp, Download, Plus, Upload } from 'lucide-react';
+import { Download, Plus, Upload } from 'lucide-react';
+import { buttonVariants } from '@/components/ui/button';
 import { useAuth } from '../lib/auth';
 import { usePrefs } from '../lib/prefs';
 import { useApi } from '../lib/useApi';
-import { onRowLinkClick } from '../lib/rowLink';
 import { useUrlState } from '../lib/useUrlState';
 import { levelOf, scoreOf } from '../lib/risk';
-import { addOnMoney, fmtDate, fmtNum, fmtRelative, MONEY_SCALE } from '../lib/format';
+import { fmtDate, fmtNum, fmtRelative } from '../lib/format';
 import { downloadCsv } from '../lib/member';
 import {
-  Button, Card, EmptyState, ErrorState, PageHeader, Pagination, RiskBadge, RiskScore, SearchBox, Segmented, TableSkeleton,
+  Button, Card, EmptyState, ErrorState, NameCell, PageHeader, Pagination, RiskBadge, RiskScore, SearchBox, Segmented, SortHead,
+  Table, TableBody, TableCell, TableFoot, TableHead, TableHeader, TableRow, TableSkeleton, TableToolbar,
 } from '../ui';
 import MemberForm from './MemberForm';
 
@@ -71,43 +72,38 @@ export default function Members() {
   const sortBy = (key) => {
     set({ sort: key, dir: sort.key === key && sort.dir === 'desc' ? 'asc' : 'desc', page: 1 });
   };
-  const sortHead = (k, children, num) => (
-    <th className={num ? 'is-num' : undefined} aria-sort={sort.key === k ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
-      <button className="th-sort" onClick={() => sortBy(k)}>
-        {children}
-        {sort.key === k && (sort.dir === 'asc' ? <ArrowUp size={12} aria-hidden /> : <ArrowDown size={12} aria-hidden />)}
-      </button>
-    </th>
-  );
-
   const exportCsv = () => {
     const header = [t('field.fullName'), t('field.phone'), t('field.age'), `${t('field.plan')} (${t('field.unitMonths')})`,
       `${t('field.monthsLeft')} (${t('field.unitMonths')})`, `${t('field.memberFor')} (${t('field.unitMonths')})`,
       `${t('field.freqTotal')} (${t('field.unitPerWeek')})`, `${t('field.freqNow')} (${t('field.unitPerWeek')})`,
-      `${t('field.addOn')} (${market === 'vn' ? 'VND' : 'USD'})`, `${t('level.score')} (%)`, t('level.title'), t('outreach.label')];
+      `${t('field.group')} (0/1)`, `${t('level.score')} (%)`, t('level.title'), t('outreach.label')];
     const data = filtered.map((c) => [
       c.fullName, c.actualPhoneNumber || '', c.Age, c.Contract_period, c.Month_to_end_contract, c.Lifetime,
       c.Avg_class_frequency_total, c.Avg_class_frequency_current_month,
-      Math.round((Number(c.Avg_additional_charges_total) || 0) * MONEY_SCALE[market]),
+      c.Group_visits ?? '',
       scoreOf(c.prediction?.probability_percent) ?? '', t(`level.${levelOf(c.prediction?.risk_level)}`),
       t(`outreach.${c.outreach?.status || 'none'}`),
     ]);
     downloadCsv(`power-gym-members-${market}-${new Date().toISOString().slice(0, 10)}.csv`, header, data);
   };
 
+  const head = (k, label, num) => <SortHead k={k} sort={sort} onSort={sortBy} num={num}>{label}</SortHead>;
+
+  const open = (c) => navigate(`/app/members/${c._id}`, { state: { from: currentUrl(), fromKey: 'nav.members' } });
+
   return (
-    <div className="stack">
-      <PageHeader title={t('nav.members')} description={t('membersPage.lead', { m: t(`market.${market}`) })}
+    <div className="flex flex-col gap-5">
+      <PageHeader className="mb-1" title={t('nav.members')} description={t('membersPage.lead', { m: t(`market.${market}`) })}
         actions={(
           <>
             <Button icon={Download} onClick={exportCsv} disabled={!filtered.length}>{t('common.export')}</Button>
-            {isAdmin && <Link to="/app/import" className="btn btn-secondary btn-md"><Upload size={15} aria-hidden /> {t('membersPage.import')}</Link>}
+            {isAdmin && <Link to="/app/import" className={buttonVariants()}><Upload size={15} aria-hidden /> {t('membersPage.import')}</Link>}
             <Button variant="primary" icon={Plus} onClick={() => setAdding(true)}>{t('membersPage.add')}</Button>
           </>
         )} />
 
       <Card padded={false}>
-        <div className="table-toolbar">
+        <TableToolbar>
           <Segmented size="sm" label={t('level.title')} value={level} onChange={(v) => set({ level: v, page: 1 })} options={[
             { value: 'all', label: t('common.all'), count: counts.all },
             { value: 'high', label: t('level.high'), count: counts.high },
@@ -115,11 +111,10 @@ export default function Members() {
             { value: 'healthy', label: t('level.healthy'), count: counts.healthy },
             ...(counts.pending ? [{ value: 'pending', label: t('level.pending'), count: counts.pending }] : []),
           ]} />
-          <span className="spacer" />
-          <SearchBox placeholder={t('common.search')} value={query} onChange={(v) => set({ q: v, page: 1 })} />
-        </div>
+          <div className="ml-auto"><SearchBox placeholder={t('common.search')} value={query} onChange={(v) => set({ q: v, page: 1 })} /></div>
+        </TableToolbar>
 
-        {list.error && !list.data && <div className="card-body"><ErrorState message={list.error} onRetry={list.reload} /></div>}
+        {list.error && !list.data && <div className="p-5"><ErrorState message={list.error} onRetry={list.reload} /></div>}
         {!list.data && !list.error && <TableSkeleton cols={6} />}
         {list.data && items.length === 0 && (
           <EmptyState title={t('membersPage.emptyTitle')} text={t('membersPage.emptyText')}
@@ -128,47 +123,44 @@ export default function Members() {
         {list.data && items.length > 0 && filtered.length === 0 && <EmptyState title={t('membersPage.noMatch')} />}
 
         {rows.length > 0 && (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  {sortHead('name', t('membersPage.colMember'))}
-                  {sortHead('score', t('membersPage.colRisk'))}
-                  {sortHead('freq', t('membersPage.colFreq'), true)}
-                  {sortHead('left', t('membersPage.colContract'), true)}
-                  {sortHead('plan', t('membersPage.colPlan'), true)}
-                  <th className="is-num">{t('field.addOn')}</th>
-                  {sortHead('assessed', t('membersPage.colAssessed'))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((c) => {
-                  const lv = levelOf(c.prediction?.risk_level);
-                  return (
-                    <tr key={c._id} className="is-link" onClick={() => navigate(`/app/members/${c._id}`, { state: { from: currentUrl(), fromKey: 'nav.members' } })}>
-                      <td>
-                        <a href={`/app/members/${c._id}`} className="cell-name" onClick={onRowLinkClick}>{c.fullName}</a>
-                        <div className="cell-sub num">{c.actualPhoneNumber || t('common.noPhone')}</div>
-                      </td>
-                      <td><div className="row" style={{ gap: 10, flexWrap: 'nowrap' }}><RiskBadge level={lv} size="sm" /><RiskScore score={scoreOf(c.prediction?.probability_percent)} level={lv} /></div></td>
-                      <td className="is-num num">{t('common.perWeek', { n: fmtNum(c.Avg_class_frequency_current_month, lang) })}</td>
-                      <td className="is-num num">{t('common.months', { n: fmtNum(c.Month_to_end_contract, lang, 0) })}</td>
-                      <td className="is-num num">{t('common.months', { n: c.Contract_period })}</td>
-                      <td className="is-num num">{addOnMoney(c.Avg_additional_charges_total, market, lang)}</td>
-                      <td title={fmtDate(c.prediction?.last_predicted_at, lang)} className="muted">{fmtRelative(c.prediction?.last_predicted_at, lang)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                {head('name', t('membersPage.colMember'))}
+                {head('score', t('membersPage.colRisk'))}
+                {head('freq', t('membersPage.colFreq'), true)}
+                {head('left', t('membersPage.colContract'), true)}
+                {head('plan', t('membersPage.colPlan'), true)}
+                <TableHead>{t('field.group')}</TableHead>
+                {head('assessed', t('membersPage.colAssessed'))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((c) => {
+                const lv = levelOf(c.prediction?.risk_level);
+                return (
+                  <TableRow key={c._id} data-link="true" onClick={() => open(c)}>
+                    <NameCell href={`/app/members/${c._id}`} name={c.fullName} sub={c.actualPhoneNumber || t('common.noPhone')} />
+                    <TableCell>
+                      <div className="flex items-center gap-2.5 whitespace-nowrap"><RiskBadge level={lv} size="sm" /><RiskScore score={scoreOf(c.prediction?.probability_percent)} level={lv} /></div>
+                    </TableCell>
+                    <TableCell className="tabular whitespace-nowrap text-right">{t('common.perWeek', { n: fmtNum(c.Avg_class_frequency_current_month, lang) })}</TableCell>
+                    <TableCell className="tabular whitespace-nowrap text-right">{t('common.months', { n: fmtNum(c.Month_to_end_contract, lang, 0) })}</TableCell>
+                    <TableCell className="tabular whitespace-nowrap text-right">{t('common.months', { n: c.Contract_period })}</TableCell>
+                    <TableCell className="text-muted">{c.Group_visits === 1 ? t('field.groupYes') : c.Group_visits === 0 ? t('field.groupNo') : '—'}</TableCell>
+                    <TableCell title={fmtDate(c.prediction?.last_predicted_at, lang)} className="whitespace-nowrap text-muted">{fmtRelative(c.prediction?.last_predicted_at, lang)}</TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         )}
 
         {filtered.length > 0 && (
-          <div className="table-foot">
-            <span className="num">{t('common.rows', { n: filtered.length })}</span>
+          <TableFoot>
+            <span>{t('common.rows', { n: filtered.length })}</span>
             <Pagination page={current} pageCount={pageCount} onChange={setPage} />
-          </div>
+          </TableFoot>
         )}
       </Card>
 

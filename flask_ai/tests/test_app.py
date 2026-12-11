@@ -15,7 +15,7 @@ import app as ai  # noqa: E402
 VALID_VN = {
     'Contract_period': 6, 'Month_to_end_contract': 3, 'Lifetime': 4, 'Age': 28,
     'Avg_class_frequency_total': 2.0, 'Avg_class_frequency_current_month': 1.8,
-    'Avg_additional_charges_total': 150,
+    'Group_visits': 1,
 }
 
 
@@ -101,7 +101,7 @@ class Prediction(Base):
     def test_ai_06_default_language_by_market(self):
         """UT-AI-06: Không gửi lang -> vn trả tiếng Việt, global trả tiếng Anh"""
         vn = self.predict({**VALID_VN, 'region': 'vn'}).get_json()
-        gl = self.predict({**VALID_VN, 'region': 'global', 'Avg_additional_charges_total': 60}).get_json()
+        gl = self.predict({**VALID_VN, 'region': 'global'}).get_json()
         self.assertEqual(vn['lang'], 'vi')
         self.assertEqual(gl['lang'], 'en')
         self.assertEqual(gl['currency'], 'USD')
@@ -192,6 +192,31 @@ class Info(Base):
         m = self.client.get('/metrics?region=vn').get_json()
         for k in ('accuracy', 'recall', 'f1'):
             self.assertIn(k, {key.lower() for key in m['logistic']})
+
+
+
+class GroupVisits(Base):
+    def test_ai_gv_01_binary_only(self):
+        """UT-AI-GV-01: Group_visits chỉ nhận 0 hoặc 1"""
+        r = self.predict({**VALID_VN, 'Group_visits': 2, 'lang': 'vi'})
+        self.assertEqual(r.status_code, 422)
+        self.assertIn('chỉ nhận 0', r.get_json()['error'])
+        self.assertEqual(self.predict({**VALID_VN, 'Group_visits': 0}).status_code, 200)
+
+    def test_ai_gv_02_missing_group_visits(self):
+        """UT-AI-GV-02: thiếu Group_visits -> 422 'Thiếu', không tự điền giá trị"""
+        body = {k: v for k, v in VALID_VN.items() if k != 'Group_visits'}
+        r = self.predict({**body, 'lang': 'vi'})
+        self.assertEqual(r.status_code, 422)
+        self.assertTrue(r.get_json()['error'].startswith('Thiếu'))
+
+    def test_ai_gv_03_model_info_marks_binary(self):
+        """UT-AI-GV-03: /model-info đánh dấu Group_visits là cột 0/1 và không còn cột chi tiêu thêm"""
+        info = self.client.get('/model-info?region=vn&lang=vi').get_json()
+        names = [f['name'] for f in info['fields']]
+        self.assertIn('Group_visits', names)
+        self.assertNotIn('Avg_additional_charges_total', names)
+        self.assertTrue(next(f for f in info['fields'] if f['name'] == 'Group_visits')['binary'])
 
 
 if __name__ == '__main__':

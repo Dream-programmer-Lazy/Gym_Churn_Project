@@ -1,0 +1,82 @@
+/* =====================================================================
+   POWER GYM.AI — CSS CHÍNH (Tailwind CSS v4 + shadcn/ui)
+   - Thứ tự layer: theme < base < legacy < components < utilities.
+     index.css (token màu, phông chữ, nền tảng) nằm trong layer "legacy": class Tailwind luôn thắng.
+     Mọi giao diện viết bằng class Tailwind trong JSX; không thêm file CSS theo màn hình.
+   - Màu chỉ lấy từ token trong index.css (đổi sáng/tối bằng data-theme trên <html>).
+   ===================================================================== */
+@layer theme, base, legacy, components, utilities;
+
+@import 'tailwindcss';
+@import './index.css' layer(legacy);
+
+/* Giao diện tối theo data-theme (không theo hệ điều hành) */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* Token -> tên màu của Tailwind / shadcn. Dùng: bg-surface, text-muted, border-border, bg-primary, text-high... */
+@theme inline {
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--border-strong);
+  --color-ring: var(--accent);
+
+  --color-muted: var(--text-2);
+  --color-subtle: var(--text-3);
+  --color-muted-foreground: var(--text-2);
+
+  --color-primary: var(--accent);
+  --color-primary-hover: var(--accent-hover);
+  --color-primary-foreground: var(--on-accent);
+  --color-primary-soft: var(--accent-soft);
+  --color-primary-text: var(--accent-text);
+
+  --color-high: var(--high);
+  --color-high-soft: var(--high-soft);
+  --color-high-text: var(--high-text);
+  --color-watch: var(--watch);
+  --color-watch-soft: var(--watch-soft);
+  --color-watch-text: var(--watch-text);
+  --color-healthy: var(--healthy);
+  --color-healthy-soft: var(--healthy-soft);
+  --color-healthy-text: var(--healthy-text);
+  --color-on-danger: var(--on-danger);
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@layer base {
+  body { @apply bg-background text-foreground; }
+  /* Số luôn đều cột */
+  .tabular { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+}
+
+/* Hiệu ứng mở/đóng cho hộp thoại, ngăn kéo, menu (dùng trong components/ui) */
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes dialog-in { from { opacity: 0; transform: translate(-50%, -48%) scale(0.97); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+@keyframes dialog-out { from { opacity: 1; transform: translate(-50%, -50%) scale(1); } to { opacity: 0; transform: translate(-50%, -49%) scale(0.98); } }
+@keyframes sheet-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes sheet-out { from { transform: translateX(0); } to { transform: translateX(100%); } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
+
+@layer components {
+  .select-chevron {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b665d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+}

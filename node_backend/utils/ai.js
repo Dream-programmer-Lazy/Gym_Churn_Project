@@ -24,16 +24,17 @@ const DEFAULT_REGION = 'vn';
 const LANGS = ['vi', 'en'];
 const MODEL_TYPE = 'logistic';
 
-// 7 cột của mô hình — trùng thứ tự với flask_ai/train_model.py
+// 7 cột của mô hình — trùng thứ tự với flask_ai/train_model.py (12/2026: Group_visits thay chi tiêu thêm)
 const FEATURES = [
-    'Lifetime',
-    'Avg_class_frequency_current_month',
-    'Avg_class_frequency_total',
-    'Age',
-    'Avg_additional_charges_total',
-    'Month_to_end_contract',
     'Contract_period',
+    'Group_visits',                       // 0 = không tham gia lớp tập nhóm, 1 = có
+    'Age',
+    'Month_to_end_contract',
+    'Lifetime',
+    'Avg_class_frequency_total',
+    'Avg_class_frequency_current_month',
 ];
+const BINARY_FEATURES = ['Group_visits'];
 
 // Gói tập hợp lệ theo thị trường (giống dữ liệu huấn luyện)
 const PLANS = { vn: [1, 3, 6, 12], global: [1, 6, 12] };
@@ -72,11 +73,36 @@ const toNumberOrUndefined = (value) => {
     return Number.isFinite(n) ? n : s; // giữ chuỗi sai để Flask báo đúng lỗi "phải là số"
 };
 
+/**
+ * Cột 0/1: nhận thêm chữ trong file CSV ("Có", "Không", "Yes", "No", "true", "false").
+ * Chữ khác giữ nguyên để Flask báo lỗi "chỉ nhận 0 hoặc 1".
+ */
+const YES = ['co', 'yes', 'y', 'true', 'x'];
+const NO = ['khong', 'no', 'n', 'false'];
+const toBinaryOrUndefined = (value) => {
+    if (typeof value === 'string') {
+        const k = value.trim().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+        if (YES.includes(k)) return 1;
+        if (NO.includes(k)) return 0;
+    }
+    if (typeof value === 'boolean') return value ? 1 : 0;
+    return toNumberOrUndefined(value);
+};
+
 /** Lấy đúng 7 cột từ một object bất kỳ (req.body, document Mongo, 1 dòng CSV). */
 const pickFeatures = (source = {}) => {
     const out = {};
-    FEATURES.forEach((f) => { out[f] = toNumberOrUndefined(source[f]); });
+    FEATURES.forEach((f) => {
+        out[f] = BINARY_FEATURES.includes(f) ? toBinaryOrUndefined(source[f]) : toNumberOrUndefined(source[f]);
+    });
     return out;
+};
+
+/** Cột Churn trong file CSV (kết quả thực tế: 1 = đã rời bỏ, 0 = còn tập). Trống / không đọc được -> null. */
+const parseChurn = (value) => {
+    if (value === undefined || value === null || String(value).trim() === '') return null;
+    const v = toBinaryOrUndefined(value);
+    return v === 0 || v === 1 ? v : null;
 };
 
 // Lỗi kiểu "Flask chưa sẵn sàng": không có phản hồi (từ chối kết nối, hết giờ), hoặc nền tảng chạy Flask báo 502/503/504.
@@ -198,22 +224,29 @@ const splitCsvLine = (line, delimiter) => {
 };
 
 /**
- * Tiêu đề cột dễ đọc trong file CSV (file mẫu tải từ trang Nhập dữ liệu) -> tên trường trong hệ thống.
+ * Tiêu đề cột dễ đọc trong file CSV -> tên trường trong hệ thống. Nhận tiêu đề của: file mẫu trang Nhập dữ liệu,
+ * file Việt Nam / Quốc tế của trang chủ, và file Xuất CSV ở trang Hội viên (để xuất ra rồi nhập lại được).
  * So khớp không phân biệt hoa/thường, dấu tiếng Việt, khoảng trắng và ký hiệu. Tên trường gốc vẫn được chấp nhận.
  */
 const headerKey = (h) => String(h).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd')
     .toLowerCase().replace(/[^a-z0-9]/g, '');
 const HEADER_ALIASES = Object.fromEntries(Object.entries({
-    fullName: ['Họ tên', 'Họ và tên', 'Full name', 'Name'],
+    fullName: ['Họ tên', 'Họ và tên', 'Full name', 'Full_name', 'Name'],
+    memberId: ['Mã hội viên', 'Member ID', 'Member_ID', 'ID'],
+    Churn: ['Churn', 'Thực tế rời bỏ', 'Actual churn'],
     actualPhoneNumber: ['Số điện thoại', 'Điện thoại', 'Phone', 'Phone number'],
-    Age: ['Tuổi', 'Age'],
-    Contract_period: ['Gói tập (tháng)', 'Gói tập', 'Plan (months)', 'Plan length'],
-    Month_to_end_contract: ['Số tháng còn lại', 'Còn lại (tháng)', 'Months left', 'Months left on contract'],
-    Lifetime: ['Số tháng là hội viên', 'Thời gian là hội viên (tháng)', 'Member for (months)', 'Months as member'],
-    Avg_class_frequency_total: ['Buổi/tuần trung bình', 'Số buổi/tuần trung bình', 'Average visits per week'],
-    Avg_class_frequency_current_month: ['Buổi/tuần tháng này', 'Số buổi/tuần tháng này', 'Visits per week this month'],
-    Avg_additional_charges_total: ['Chi tiêu thêm/tháng (nghìn đồng)', 'Chi tiêu thêm mỗi tháng (nghìn đồng)',
-        'Add-on spend per month (USD)', 'Add-on spend per month'],
+    Age: ['Tuổi', 'Age', 'Tuổi của hội viên'],
+    Contract_period: ['Gói tập (tháng)', 'Gói tập', 'Plan (months)', 'Plan length', 'Thời hạn gói tập đã đăng ký (tháng)'],
+    Month_to_end_contract: ['Số tháng còn lại', 'Còn lại (tháng)', 'Months left', 'Months left on contract', 'Số tháng còn lại của gói tập',
+        'Còn lại của hợp đồng (tháng)', 'Time left on contract (months)'],
+    Lifetime: ['Số tháng là hội viên', 'Thời gian là hội viên (tháng)', 'Member for (months)', 'Months as member',
+        'Số tháng kể từ lần đăng ký đầu tiên'],
+    Avg_class_frequency_total: ['Buổi/tuần trung bình', 'Số buổi/tuần trung bình', 'Average visits per week',
+        'Số buổi tập trung bình mỗi tuần kể từ khi đăng ký', 'Tần suất tập trung bình (buổi/tuần)', 'Average weekly visits (visits/week)'],
+    Avg_class_frequency_current_month: ['Buổi/tuần tháng này', 'Số buổi/tuần tháng này', 'Visits per week this month',
+        'Số buổi tập trung bình mỗi tuần trong tháng này', 'Tần suất tập tháng này (buổi/tuần)', 'Weekly visits this month (visits/week)'],
+    Group_visits: ['Lớp nhóm (0/1)', 'Tham gia lớp nhóm', 'Lớp tập nhóm', 'Group classes (0/1)', 'Group classes', 'Group visits',
+        'Tham gia lớp tập nhóm (1 = có, 0 = không)', 'Tham gia lớp tập nhóm (0/1)', 'Joins group classes (0/1)'],
 }).flatMap(([field, names]) => names.map((n) => [headerKey(n), field])));
 
 /** Nhãn dễ đọc của 7 cột (dùng trong thông báo lỗi thiếu cột) */
@@ -224,7 +257,7 @@ const FEATURE_LABELS = {
     Lifetime: 'Số tháng là hội viên',
     Avg_class_frequency_total: 'Buổi/tuần trung bình',
     Avg_class_frequency_current_month: 'Buổi/tuần tháng này',
-    Avg_additional_charges_total: 'Chi tiêu thêm/tháng',
+    Group_visits: 'Lớp nhóm (0/1)',
 };
 
 // Ký tự BOM do Excel thêm ở đầu file CSV UTF-8. Viết bằng mã số, KHÔNG dán ký tự vô hình vào code.
@@ -269,7 +302,7 @@ const sendError = (res, err, fallbackMessage) => {
 };
 
 module.exports = {
-    FEATURES, REGIONS, DEFAULT_REGION, PLANS, MODEL_TYPE, AiError,
-    normalizeRegion, normalizeLang, pickFeatures, toNumberOrUndefined,
+    FEATURES, BINARY_FEATURES, REGIONS, DEFAULT_REGION, PLANS, MODEL_TYPE, AiError,
+    normalizeRegion, normalizeLang, pickFeatures, toNumberOrUndefined, parseChurn,
     callFlask, wakeFlask, predictOne, predictBatch, toPredictionDoc, parseCsv, sendError, FEATURE_LABELS,
 };

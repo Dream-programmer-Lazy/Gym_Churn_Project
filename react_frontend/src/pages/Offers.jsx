@@ -10,10 +10,24 @@ import { canAffordOffer, offerCost } from '../lib/offers';
 import { levelOf, mainReasonText, scoreOf } from '../lib/risk';
 import { fmtDate, fmtInt, fmtMoney } from '../lib/format';
 import { downloadCsv, parseMoney } from '../lib/member';
+import { cn } from '../lib/utils';
 import {
   Button, Card, CopyButton, Dialog, EmptyState, ErrorState, Field, Input, OfferCode, PageHeader, RiskBadge, RiskScore,
-  Segmented, TableSkeleton, Tabs,
+  Segmented, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSkeleton, TableToolbar, Tabs,
 } from '../ui';
+
+const CHECKBOX = 'size-4 cursor-pointer rounded accent-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-40';
+const memberLink = 'whitespace-nowrap font-semibold text-foreground hover:underline';
+
+/** Ô số liệu nhỏ trong thanh tạo ưu đãi */
+function Stat({ label, children, danger }) {
+  return (
+    <div className="min-w-24">
+      <div className="text-xs font-medium text-muted">{label}</div>
+      <div className={cn('tabular text-lg font-bold tracking-tight', danger && 'text-high-text')}>{children}</div>
+    </div>
+  );
+}
 
 function Allowance() {
   const { t, lang, market } = usePrefs();
@@ -21,10 +35,10 @@ function Allowance() {
   if (!a.data) return null;
   const money = (v) => fmtMoney(v, a.data.currency, lang);
   return (
-    <div className="notice">
-      <Info size={15} aria-hidden />
+    <div className="flex gap-3 rounded-xl border border-primary/25 bg-primary-soft px-4 py-3.5 text-[13px] text-muted">
+      <Info size={16} className="mt-0.5 shrink-0 text-primary-text" aria-hidden />
       <div>
-        <div style={{ color: 'var(--text)', fontWeight: 500 }}>{t('offers.allowanceTitle')}</div>
+        <div className="font-semibold text-foreground">{t('offers.allowanceTitle')}</div>
         {/* Chỉ hướng dẫn cách tạo mã khi nhân viên thật sự tạo được */}
         {a.data.budget <= 0 && t('offers.allowanceNoneStaff')}
         {a.data.budget > 0 && !canAffordOffer(a.data, market) && t('offers.allowanceUsedUp')}
@@ -80,7 +94,7 @@ function Batch() {
 
   return (
     <Card padded={false}>
-      <div className="batch-bar">
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-4 border-b border-border bg-surface-2 px-5 py-4">
         <Field label={t('offers.discount')}>
           <Segmented label={t('offers.discount')} value={pct} onChange={setDiscount}
             options={(d?.discountOptions || [5, 10, 15]).map((x) => ({ value: x, label: `${x}%` }))} />
@@ -91,17 +105,14 @@ function Batch() {
         </Field>
         <Field label={t('offers.budget')} htmlFor="batch-budget">
           <Input id="batch-budget" inputMode="numeric" value={budget} onChange={(e) => setBudget(e.target.value)}
-            placeholder={market === 'vn' ? '2.000.000' : '500'} suffix={d?.currency} style={{ width: 200 }} />
+            placeholder={market === 'vn' ? '2.000.000' : '500'} suffix={d?.currency} className="w-52" />
         </Field>
-        <div className="batch-summary">
-          <div><div className="stat-label">{t('offers.selected')}</div><div className="stat-value num">{fmtInt(chosen.length, lang)}</div></div>
-          <div><div className="stat-label">{t('offers.totalCost')}</div><div className="stat-value num">{money(total)}</div></div>
-          <div>
-            <div className="stat-label">{t('offers.remaining')}</div>
-            <div className={`stat-value num${over > 0 ? ' is-over' : ''}`}>
-              {Number.isFinite(budgetNum) ? (over > 0 ? t('offers.overBudget', { x: money(over) }) : money(budgetNum - total)) : '–'}
-            </div>
-          </div>
+        <div className="ml-auto flex flex-wrap items-end gap-6">
+          <Stat label={t('offers.selected')}>{fmtInt(chosen.length, lang)}</Stat>
+          <Stat label={t('offers.totalCost')}>{money(total)}</Stat>
+          <Stat label={t('offers.remaining')} danger={over > 0}>
+            {Number.isFinite(budgetNum) ? (over > 0 ? t('offers.overBudget', { x: money(over) }) : money(budgetNum - total)) : '–'}
+          </Stat>
           <Button variant="primary" icon={Gift} onClick={send} loading={sending}
             disabled={!chosen.length || !Number.isFinite(budgetNum) || budgetNum <= 0 || over > 0}>
             {sending ? t('offers.creating') : t('offers.create', { n: chosen.length })}
@@ -110,48 +121,49 @@ function Batch() {
       </div>
 
       {d && (
-        <div className="table-toolbar">
-          <span className="muted" style={{ fontSize: 13 }}>
+        <TableToolbar>
+          <span className="text-[13px] text-muted">
             {t('offers.proposalsLead', { n: d.cooldownDays })}
             {d.recentlyOffered > 0 && ` ${t('offers.skippedRecent', { n: d.recentlyOffered })}`}
           </span>
-        </div>
+        </TableToolbar>
       )}
       {!d && <TableSkeleton cols={5} />}
       {d && items.length === 0 && <EmptyState icon={Gift} title={t('offers.proposalsEmpty')} />}
       {items.length > 0 && (
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th style={{ width: 36 }}><input type="checkbox" className="checkbox" checked={allOn} onChange={toggleAll} aria-label={t('common.all')} /></th>
-                <th>{t('offers.colMember')}</th>
-                <th>{t('offers.colRisk')}</th>
-                <th>{t('offers.colReason')}</th>
-                <th className="is-num">{t('offers.colPlan')}</th>
-                <th className="is-num">{t('offers.colPrice')}</th>
-                <th className="is-num">{t('offers.colCost')}</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-10"><input type="checkbox" className={CHECKBOX} checked={allOn} onChange={toggleAll} aria-label={t('common.all')} /></TableHead>
+                <TableHead>{t('offers.colMember')}</TableHead>
+                <TableHead>{t('offers.colRisk')}</TableHead>
+                <TableHead>{t('offers.colReason')}</TableHead>
+                <TableHead className="text-right">{t('offers.colPlan')}</TableHead>
+                <TableHead className="text-right">{t('offers.colPrice')}</TableHead>
+                <TableHead className="text-right">{t('offers.colCost')}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {items.map((x) => {
                 const lv = levelOf('Cao');
                 const disabled = !x.plan_price;
                 return (
-                  <tr key={x._id} className={picked.has(x._id) ? 'is-selected' : undefined}>
-                    <td><input type="checkbox" className="checkbox" checked={picked.has(x._id)} disabled={disabled} onChange={() => toggle(x._id)} aria-label={x.fullName} /></td>
-                    <td><Link to={`/app/members/${x._id}`} state={{ from: '/app/offers', fromKey: 'nav.offers' }} className="cell-name">{x.fullName}</Link><div className="cell-sub num">{x.actualPhoneNumber || t('common.noPhone')}</div></td>
-                    <td><div className="row" style={{ gap: 10, flexWrap: 'nowrap' }}><RiskBadge level={lv} size="sm" /><RiskScore score={scoreOf(x.probability_percent)} level={lv} /></div></td>
-                    <td className="cell-reason">{mainReasonText({ factor: x.topFactor, legacy: x.mainReason }, market, t, lang)}</td>
-                    <td className="is-num num">{t('common.months', { n: x.Contract_period })}</td>
-                    <td className="is-num num">{x.plan_price ? money(x.plan_price) : <span className="subtle">{t('offers.noPrice')}</span>}</td>
-                    <td className="is-num num">{x.plan_price ? money(costOf(x)) : '–'}</td>
-                  </tr>
+                  <TableRow key={x._id} data-state={picked.has(x._id) ? 'selected' : undefined}>
+                    <TableCell><input type="checkbox" className={CHECKBOX} checked={picked.has(x._id)} disabled={disabled} onChange={() => toggle(x._id)} aria-label={x.fullName} /></TableCell>
+                    <TableCell>
+                      <Link to={`/app/members/${x._id}`} state={{ from: '/app/offers', fromKey: 'nav.offers' }} className={memberLink}>{x.fullName}</Link>
+                      <div className="tabular mt-0.5 text-xs text-subtle">{x.actualPhoneNumber || t('common.noPhone')}</div>
+                    </TableCell>
+                    <TableCell><div className="flex items-center gap-2.5 whitespace-nowrap"><RiskBadge level={lv} size="sm" /><RiskScore score={scoreOf(x.probability_percent)} level={lv} /></div></TableCell>
+                    <TableCell className="min-w-56 text-muted">{mainReasonText({ factor: x.topFactor, legacy: x.mainReason }, market, t, lang)}</TableCell>
+                    <TableCell className="tabular whitespace-nowrap text-right">{t('common.months', { n: x.Contract_period })}</TableCell>
+                    <TableCell className="tabular whitespace-nowrap text-right">{x.plan_price ? money(x.plan_price) : <span className="text-subtle">{t('offers.noPrice')}</span>}</TableCell>
+                    <TableCell className="tabular whitespace-nowrap text-right font-semibold">{x.plan_price ? money(costOf(x)) : '–'}</TableCell>
+                  </TableRow>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
+            </TableBody>
+          </Table>
       )}
 
       {result && (
@@ -167,17 +179,17 @@ function Batch() {
               <Button variant="primary" onClick={() => setResult(null)}>{t('common.close')}</Button>
             </>
           )}>
-          <table className="table">
-            <tbody>
+          <Table>
+            <TableBody>
               {result.sent.map((s) => (
-                <tr key={s.code}>
-                  <td className="cell-name">{s.fullName}</td>
-                  <td><OfferCode code={s.code} /></td>
-                  <td className="cell-actions"><CopyButton value={s.message} label={t('member.copyMessage')} /></td>
-                </tr>
+                <TableRow key={s.code}>
+                  <TableCell className="font-semibold">{s.fullName}</TableCell>
+                  <TableCell><OfferCode code={s.code} /></TableCell>
+                  <TableCell className="text-right"><CopyButton value={s.message} label={t('member.copyMessage')} /></TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </Dialog>
       )}
     </Card>
@@ -201,39 +213,37 @@ function Log() {
       {!log.data && <TableSkeleton cols={6} />}
       {log.data && items.length === 0 && <EmptyState icon={Gift} title={t('offers.logEmpty')} />}
       {items.length > 0 && (
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>{t('offers.colDate')}</th>
-                <th>{t('offers.colMember')}</th>
-                <th>{t('offers.colCode')}</th>
-                <th className="is-num">{t('offers.colDiscount')}</th>
-                <th className="is-num">{t('offers.colCost')}</th>
-                <th>{t('offers.colExpires')}</th>
-                <th>{t('offers.colBy')}</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((o) => (
-                <tr key={o._id}>
-                  <td className="muted num">{fmtDate(o.createdAt, lang)}</td>
-                  <td>
-                    <Link to={`/app/members/${o.customer}`} state={{ from: '/app/offers', fromKey: 'nav.offers' }} className="cell-name">{o.fullName}</Link>
-                    <div className="cell-sub">{o.kind === 'batch' || !o.kind ? t('offers.kindBatch') : t('offers.kindSingle')}</div>
-                  </td>
-                  <td><OfferCode code={o.code} /></td>
-                  <td className="is-num num">{o.discount_percent}%</td>
-                  <td className="is-num num">{fmtMoney(o.discount_amount, o.currency, lang)}</td>
-                  <td className={`num${new Date(o.expires_at) < new Date() ? ' subtle' : ''}`}>{fmtDate(o.expires_at, lang)}</td>
-                  <td className="muted">{o.sent_by || '–'}</td>
-                  <td className="cell-actions">{o.message && <CopyButton value={o.message} label={t('member.copyMessage')} />}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('offers.colDate')}</TableHead>
+              <TableHead>{t('offers.colMember')}</TableHead>
+              <TableHead>{t('offers.colCode')}</TableHead>
+              <TableHead className="text-right">{t('offers.colDiscount')}</TableHead>
+              <TableHead className="text-right">{t('offers.colCost')}</TableHead>
+              <TableHead>{t('offers.colExpires')}</TableHead>
+              <TableHead>{t('offers.colBy')}</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map((o) => (
+              <TableRow key={o._id}>
+                <TableCell className="tabular whitespace-nowrap text-muted">{fmtDate(o.createdAt, lang)}</TableCell>
+                <TableCell>
+                  <Link to={`/app/members/${o.customer}`} state={{ from: '/app/offers', fromKey: 'nav.offers' }} className={memberLink}>{o.fullName}</Link>
+                  <div className="mt-0.5 text-xs text-subtle">{o.kind === 'batch' || !o.kind ? t('offers.kindBatch') : t('offers.kindSingle')}</div>
+                </TableCell>
+                <TableCell><OfferCode code={o.code} /></TableCell>
+                <TableCell className="tabular text-right">{o.discount_percent}%</TableCell>
+                <TableCell className="tabular whitespace-nowrap text-right font-semibold">{fmtMoney(o.discount_amount, o.currency, lang)}</TableCell>
+                <TableCell className={cn('tabular whitespace-nowrap', new Date(o.expires_at) < new Date() && 'text-subtle')}>{fmtDate(o.expires_at, lang)}</TableCell>
+                <TableCell className="whitespace-nowrap text-muted">{o.sent_by || '–'}</TableCell>
+                <TableCell className="text-right">{o.message && <CopyButton value={o.message} label={t('member.copyMessage')} />}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
     </Card>
   );
@@ -245,8 +255,8 @@ export default function Offers() {
   const [tab, setTab] = useState(isAdmin ? 'batch' : 'log');
 
   return (
-    <div className="stack">
-      <PageHeader title={t('nav.offers')} description={t('offers.lead')} />
+    <div className="flex flex-col gap-5">
+      <PageHeader className="mb-1" title={t('nav.offers')} description={t('offers.lead')} />
       {isAdmin ? (
         <>
           <Tabs value={tab} onChange={setTab} tabs={[{ value: 'batch', label: t('offers.tabBatch') }, { value: 'log', label: t('offers.tabLog') }]} />

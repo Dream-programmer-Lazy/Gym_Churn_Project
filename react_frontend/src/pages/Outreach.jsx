@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { m } from 'motion/react';
 import { Phone, PhoneMissed, TrendingUp } from 'lucide-react';
+import { buttonVariants } from '@/components/ui/button';
 import { api, errorText } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { usePrefs } from '../lib/prefs';
@@ -30,7 +32,8 @@ const isToday = (d) => {
 const statusOf = (x) => x.outreach?.status || 'none';
 // In đậm vế đầu của lý do (tới dấu phẩy hoặc ngoặc đầu tiên), như cuốn sổ gọi: đọc lướt thấy ngay điều chính
 const emphasize = (text) => {
-  const m = /^(.{6,70}?)([,(].*)$/.exec(text || '');
+  // Chỉ cắt ở dấu phẩy có khoảng trắng phía sau hoặc ở ngoặc: không cắt giữa số thập phân "0,4"
+  const m = /^(.{6,70}?)((?:,\s|\s?\().*)$/.exec(text || '');
   return m ? <><b>{m[1]}</b>{m[2]}</> : text;
 };
 
@@ -43,37 +46,42 @@ function TodayPanel({ items, level, newly, linkState }) {
   const pct = pool.length ? Math.round((today.length / pool.length) * 100) : 0;
   const levelName = level === 'all' ? t('common.all').toLowerCase() : t(`level.${level}`);
   return (
-    <aside className="outreach-aside">
-      <section className="card today-card">
-        <h2 className="card-title">{t('outreachPage.todayTitle')}</h2>
-        <div className="today-big">
-          <span className="num today-count">{today.length}</span>
-          <span className="today-of">{t('outreachPage.todayOf', { n: fmtNum(pool.length, lang, 0) })}</span>
+    <aside className="flex flex-col gap-4 lg:sticky lg:top-20">
+      <Card title={t('outreachPage.todayTitle')}>
+        <div className="flex items-baseline gap-2">
+          <span className="tabular text-4xl font-bold tracking-tight">{today.length}</span>
+          <span className="text-sm text-muted">{t('outreachPage.todayOf', { n: fmtNum(pool.length, lang, 0) })}</span>
         </div>
-        <div className="progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}
-          aria-label={t('outreachPage.todayTitle')}>
-          <span style={{ width: `${pct}%` }} />
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-valuenow={pct} aria-valuemin={0}
+          aria-valuemax={100} aria-label={t('outreachPage.todayTitle')}>
+          <m.span className="block h-full rounded-full bg-primary" initial={{ width: 0 }} animate={{ width: `${pct}%` }}
+            transition={{ duration: 0.6, ease: [0.23, 1, 0.32, 1] }} />
         </div>
-        <dl className="today-stats">
+        <dl className="mt-4 grid grid-cols-2 gap-2">
           {['contacted', 'scheduled', 'no_response', 'renewed'].map((s) => (
-            <div key={s}><dt>{t(`outreach.${s}`)}</dt><dd className="num">{by(s)}</dd></div>
+            <div key={s} className="rounded-lg bg-surface-2 px-3 py-2">
+              <dt className="text-xs text-muted">{t(`outreach.${s}`)}</dt>
+              <dd className="tabular text-lg font-semibold">{by(s)}</dd>
+            </div>
           ))}
         </dl>
-        <p className="field-hint">{t('outreachPage.todayHint', { level: levelName })}</p>
-      </section>
+        <p className="mt-3 text-xs text-muted">{t('outreachPage.todayHint', { level: levelName })}</p>
+      </Card>
       {newly.length > 0 && (
-        <section className="card today-card">
-          <h2 className="card-title today-moved"><TrendingUp size={16} aria-hidden />{t('outreachPage.movedTitle', { n: newly.length })}</h2>
-          <p className="field-hint">{t('outreachPage.movedText')}</p>
-          <ul className="moved-list">
+        <Card>
+          <h2 className="flex items-center gap-2 text-[15px] font-semibold text-high-text">
+            <TrendingUp size={16} aria-hidden />{t('outreachPage.movedTitle', { n: newly.length })}
+          </h2>
+          <p className="mt-1 text-xs text-muted">{t('outreachPage.movedText')}</p>
+          <ul className="mt-3 flex flex-col divide-y divide-border">
             {newly.slice(0, 8).map((x) => (
-              <li key={x._id}>
-                <Link to={`/app/members/${x._id}`} state={linkState()}>{x.fullName}</Link>
-                <span className="num lv-high">{scoreOf(x.probability_percent)}%</span>
+              <li key={x._id} className="flex items-center justify-between gap-2 py-2 text-[13px]">
+                <Link to={`/app/members/${x._id}`} state={linkState()} className="font-medium hover:underline">{x.fullName}</Link>
+                <span className="tabular font-semibold text-high-text">{scoreOf(x.probability_percent)}%</span>
               </li>
             ))}
           </ul>
-        </section>
+        </Card>
       )}
     </aside>
   );
@@ -146,9 +154,9 @@ export default function Outreach() {
         ? t('outreachPage.resultCleared', { name: item.fullName })
         : t('outreachPage.resultSaved', { s: t(`outreach.${next}`), name: item.fullName });
       const id = toast.success((tt) => (
-        <span className="toast-row">
+        <span className="flex items-center gap-3">
           <span>{text}</span>
-          <button type="button" className="toast-action" onClick={() => {
+          <button type="button" className="shrink-0 cursor-pointer rounded-md px-2 py-1 text-xs font-semibold text-primary-text hover:bg-primary-soft" onClick={() => {
             toast.dismiss(tt.id);
             toasts.current.delete(item._id);
             record({ ...item, outreach: { ...item.outreach, status: next } }, prev, true);
@@ -172,58 +180,61 @@ export default function Outreach() {
     : t('outreachPage.lastCall', { s: t(`outreach.${statusOf(x)}`), t: fmtRelative(x.outreach?.updatedAt, lang) }));
 
   return (
-    <div className="stack">
-      <PageHeader title={t('nav.outreach')}
+    <div className="flex flex-col gap-5">
+      <PageHeader className="mb-1" title={t('nav.outreach')}
         description={assessedAt ? `${t('outreachPage.lead')} ${t('outreachPage.assessedAt', { t: fmtDateTime(assessedAt, lang) })}` : t('outreachPage.lead')}
         actions={isAdmin && <RecalcMarketButton onDone={care.reload} />} />
 
-      <div className="outreach-layout">
-        <div className="outreach-main">
-          <div className="outreach-filters">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="flex flex-wrap items-center gap-3">
             <Segmented label={t('level.title')} value={level} onChange={filterBy('level')} options={[
               { value: 'high', label: t('level.high'), count: counts.high },
               { value: 'watch', label: t('level.watch'), count: counts.watch },
               { value: 'all', label: t('common.all'), count: counts.all },
             ]} />
-            <Select className="select-sm" value={status} onChange={(e) => filterBy('status')(e.target.value)} aria-label={t('outreach.label')}>
+            <Select className="w-auto min-w-44" value={status} onChange={(e) => filterBy('status')(e.target.value)} aria-label={t('outreach.label')}>
               <option value="all">{t('outreach.allStatuses')}</option>
               {OUTREACH.map((s) => <option key={s} value={s}>{t(`outreach.${s}`)}</option>)}
             </Select>
-            <SearchBox placeholder={t('outreachPage.search')} value={query} onChange={filterBy('q')} />
+            <div className="ml-auto"><SearchBox placeholder={t('outreachPage.search')} value={query} onChange={filterBy('q')} /></div>
           </div>
 
           {care.error && !care.data && <Card><ErrorState message={care.error} onRetry={care.reload} /></Card>}
           {!care.data && !care.error && (
-            <div className="call-list">{[0, 1, 2, 3].map((i) => <Skeleton key={i} height={112} />)}</div>
+            <div className="flex flex-col gap-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} height={112} className="rounded-xl" />)}</div>
           )}
           {care.data && filtered.length === 0 && (
             <Card><EmptyState title={t('outreachPage.emptyTitle')} text={t('outreachPage.emptyText')} /></Card>
           )}
 
           {rows.length > 0 && (
-            <div className="call-list">
-              {rows.map((x) => {
+            <div className="flex flex-col gap-3">
+              {rows.map((x, i) => {
                 const lv = levelOf(x.risk_level);
                 const st = statusOf(x);
                 const reason = mainReasonText({ factor: x.topFactor, legacy: x.mainReason }, market, t, lang);
                 return (
-                  <CallCard key={x._id} score={scoreOf(x.probability_percent)} level={lv}
+                  // Các thẻ hiện lần lượt từ trên xuống
+                  <m.div key={x._id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.25, delay: Math.min(i, 10) * 0.025, ease: [0.23, 1, 0.32, 1] }}>
+                  <CallCard score={scoreOf(x.probability_percent)} level={lv}
                     name={(
-                      <a href={`/app/members/${x._id}`} className="call-card-name" onClick={(e) => {
+                      <a href={`/app/members/${x._id}`} className="font-semibold text-foreground hover:underline" onClick={(e) => {
                         if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
                         e.preventDefault();
                         open(x);
                       }}>{x.fullName}</a>
                     )}
-                    phone={x.actualPhoneNumber || <span className="subtle">{t('common.noPhone')}</span>}
+                    phone={x.actualPhoneNumber || <span className="text-subtle">{t('common.noPhone')}</span>}
                     why={emphasize(reason)}
                     meta={`${t('outreachPage.plan', { n: x.Contract_period })} · ${contract(x)} · ${lastCall(x)}`}
                     action={x.actualPhoneNumber ? (
-                      <a className={`btn ${st === 'no_response' ? 'btn-secondary' : 'btn-primary'}`} href={telOf(x.actualPhoneNumber)}>
+                      <a className={buttonVariants({ variant: st === 'no_response' ? 'secondary' : 'primary' })} href={telOf(x.actualPhoneNumber)}>
                         <Phone size={15} aria-hidden />{st === 'no_response' ? t('outreachPage.callAgain') : t('outreachPage.call')}
                       </a>
                     ) : (
-                      <button type="button" className="btn btn-secondary"
+                      <button type="button" className={buttonVariants()}
                         onClick={() => navigate(`/app/members/${x._id}`, { state: { ...linkState(), edit: true } })}>
                         <PhoneMissed size={15} aria-hidden />{t('outreachPage.addPhone')}
                       </button>
@@ -232,14 +243,15 @@ export default function Outreach() {
                     <ResultChips value={st} disabled={saving.has(x._id)} onChange={(v) => record(x, v)}
                       label={t('outreachPage.logFor', { name: x.fullName })} />
                   </CallCard>
+                  </m.div>
                 );
               })}
             </div>
           )}
 
           {filtered.length > 0 && (
-            <div className="outreach-foot">
-              <span className="num">{t('outreachPage.shown', { a: first + 1, b: first + rows.length, n: filtered.length })}</span>
+            <div className="tabular flex flex-wrap items-center justify-between gap-3 text-[13px] text-subtle">
+              <span>{t('outreachPage.shown', { a: first + 1, b: first + rows.length, n: filtered.length })}</span>
               <Pagination page={current} pageCount={pageCount} onChange={setPage} />
             </div>
           )}

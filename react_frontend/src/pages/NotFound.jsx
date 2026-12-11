@@ -1,14 +1,15 @@
 import { Link } from 'react-router-dom';
 import { Compass, Lock } from 'lucide-react';
+import { buttonVariants } from '@/components/ui/button';
 import { useT } from '../lib/prefs';
 import { EmptyState } from '../ui';
 
 export default function NotFound() {
   const t = useT();
   return (
-    <div className="not-found">
+    <div className="grid min-h-[60vh] place-items-center">
       <EmptyState icon={Compass} title={t('notFound.title')} text={t('notFound.text')}
-        action={<Link to="/app" className="btn btn-secondary">{t('notFound.home')}</Link>} />
+        action={<Link to="/app" className={buttonVariants()}>{t('notFound.home')}</Link>} />
     </div>
   );
 }
@@ -17,9 +18,9 @@ export default function NotFound() {
 export function AdminOnly() {
   const t = useT();
   return (
-    <div className="not-found">
+    <div className="grid min-h-[60vh] place-items-center">
       <EmptyState icon={Lock} title={t('adminOnly.title')} text={t('adminOnly.text')}
-        action={<Link to="/app/outreach" className="btn btn-secondary">{t('adminOnly.home')}</Link>} />
+        action={<Link to="/app/outreach" className={buttonVariants()}>{t('adminOnly.home')}</Link>} />
     </div>
   );
 }

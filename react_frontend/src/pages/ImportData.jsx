@@ -5,7 +5,21 @@ import { api, errorText } from '../lib/api';
 import { usePrefs } from '../lib/prefs';
 import { fmtInt } from '../lib/format';
 import { downloadTemplate, PLANS, TEMPLATE } from '../lib/member';
-import { Button, Card, Dialog, ErrorState, IconButton, KpiTile, PageHeader } from '../ui';
+import { buttonVariants } from '../components/ui/button';
+import { cn } from '../lib/utils';
+import {
+  Button, Card, Dialog, ErrorState, IconButton, KpiRow, KpiTile, PageHeader, Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+} from '../ui';
+
+/** Tiêu đề bước có số thứ tự tròn */
+function StepTitle({ n, children }) {
+  return (
+    <span className="flex items-center gap-2.5">
+      <span className="tabular grid size-6 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{n}</span>
+      {children}
+    </span>
+  );
+}
 
 const MAX_BYTES = 4 * 1024 * 1024; // khớp giới hạn ở node_backend/routes/customer.js
 
@@ -62,75 +76,100 @@ export default function ImportData() {
     [tpl.header[5], t('importPage.hLifetime')],
     [tpl.header[6], t('importPage.hFreqTotal')],
     [tpl.header[7], t('importPage.hFreqNow')],
-    [tpl.header[8], t('importPage.hAddOn')],
+    [tpl.header[8], t('importPage.hGroup')],
   ];
 
   return (
-    <div className="stack">
-      <PageHeader title={t('nav.import')} description={t('importPage.lead')} />
+    <div className="flex flex-col gap-5">
+      <PageHeader className="mb-1" title={t('nav.import')} description={t('importPage.lead')} />
 
       {result && (
         <Card title={t('importPage.resultTitle')}
-          actions={<><Button size="sm" onClick={() => setResult(null)}>{t('importPage.again')}</Button><Link to="/app/members" className="btn btn-primary btn-sm">{t('importPage.goMembers')}</Link></>}>
-          {result.message && <p style={{ marginBottom: 16 }}>{result.message}</p>}
-          <div className="kpi-row">
-            <KpiTile label={t('importPage.created')} value={fmtInt(result.created || 0, lang)} />
+          actions={(
+            <>
+              <Button size="sm" onClick={() => setResult(null)}>{t('importPage.again')}</Button>
+              <Link to="/app/members" className={buttonVariants({ variant: 'primary', size: 'sm' })}>{t('importPage.goMembers')}</Link>
+            </>
+          )}>
+          {result.message && <p className="mb-4 text-sm">{result.message}</p>}
+          <KpiRow cols={4} className="shadow-none">
+            <KpiTile label={t('importPage.created')} value={fmtInt(result.created || 0, lang)} tone="healthy" />
             <KpiTile label={t('importPage.updated')} value={fmtInt(result.updated || 0, lang)} />
             <KpiTile label={t('importPage.skipped')} value={fmtInt(result.skipped || 0, lang)} />
             <KpiTile label={t('importPage.failed')} value={fmtInt(result.failed || 0, lang)} tone={result.failed ? 'high' : undefined} />
-          </div>
+          </KpiRow>
           {result.rowErrors?.length > 0 && (
             <>
-              <div className="section-label" style={{ marginTop: 20 }}>{t('importPage.errorsTitle')}</div>
-              <div className="card" style={{ maxHeight: 320, overflow: 'auto' }}>
-                <table className="table">
-                  <thead><tr><th className="is-num">{t('importPage.colLine')}</th><th>{t('field.fullName')}</th><th>{t('importPage.colError')}</th></tr></thead>
-                  <tbody>
+              <div className="mb-2 mt-5 text-[11px] font-semibold uppercase tracking-wider text-subtle">{t('importPage.errorsTitle')}</div>
+              <div className="max-h-80 overflow-auto rounded-lg border border-border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-20 text-right">{t('importPage.colLine')}</TableHead>
+                      <TableHead>{t('field.fullName')}</TableHead>
+                      <TableHead>{t('importPage.colError')}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {result.rowErrors.map((r) => (
-                      <tr key={`${r.line}-${r.fullName}`}><td className="is-num num">{r.line}</td><td>{r.fullName || '–'}</td><td className="muted">{r.message}</td></tr>
+                      <TableRow key={`${r.line}-${r.fullName}`}>
+                        <TableCell className="tabular text-right">{r.line}</TableCell>
+                        <TableCell className="font-medium">{r.fullName || '–'}</TableCell>
+                        <TableCell className="text-high-text">{r.message}</TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             </>
           )}
         </Card>
       )}
 
-      <div className="grid-2">
-        <Card title={<><span className="step-num">1</span>{t('importPage.step1')}</>} description={t('importPage.step1Text')}
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <Card title={<StepTitle n={1}>{t('importPage.step1')}</StepTitle>} description={t('importPage.step1Text')}
           actions={<Button size="sm" icon={Download} onClick={() => downloadTemplate(market)}>{t('importPage.template', { m })}</Button>}
           padded={false}>
-          <table className="table">
-            <thead><tr><th>{t('importPage.colName')}</th><th>{t('importPage.colMeaning')}</th></tr></thead>
-            <tbody>
+          <Table>
+            <TableHeader>
+              <TableRow><TableHead>{t('importPage.colName')}</TableHead><TableHead>{t('importPage.colMeaning')}</TableHead></TableRow>
+            </TableHeader>
+            <TableBody>
               {guide.map(([col, meaning]) => (
-                <tr key={col}><td style={{ whiteSpace: 'nowrap', fontWeight: 500 }}>{col}</td><td className="muted">{meaning}</td></tr>
+                <TableRow key={col}>
+                  <TableCell className="whitespace-nowrap"><code className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-xs font-semibold">{col}</code></TableCell>
+                  <TableCell className="text-muted">{meaning}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </Card>
 
-        <Card title={<><span className="step-num">2</span>{t('importPage.step2')}</>} description={t('importPage.step2Text', { m })}>
-          <div className="stack" style={{ gap: 16 }}>
+        <Card className="lg:sticky lg:top-20" title={<StepTitle n={2}>{t('importPage.step2')}</StepTitle>} description={t('importPage.step2Text', { m })}>
+          <div className="flex flex-col gap-4">
             {error && <ErrorState message={error} />}
             <div
-              className={`dropzone${over ? ' is-over' : ''}`}
+              className={cn(
+                'flex flex-col items-center gap-2 rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors',
+                over ? 'border-primary bg-primary-soft' : 'border-border-strong bg-surface-2 hover:border-primary/60',
+              )}
               onDragOver={(e) => { e.preventDefault(); setOver(true); }}
               onDragLeave={() => setOver(false)}
               onDrop={(e) => { e.preventDefault(); setOver(false); pick(e.dataTransfer.files?.[0]); }}
             >
-              <Upload size={20} aria-hidden />
-              <div className="dropzone-title">{t('importPage.drop')}</div>
-              <div className="field-hint">{t('importPage.dropOr')}</div>
-              <Button size="sm" onClick={() => inputRef.current?.click()}>{t('importPage.browse')}</Button>
+              <span className="mb-1 grid size-12 place-items-center rounded-full bg-primary-soft text-primary-text"><Upload size={20} aria-hidden /></span>
+              <div className="font-semibold">{t('importPage.drop')}</div>
+              <div className="text-xs text-muted">{t('importPage.dropOr')}</div>
+              <Button size="sm" className="mt-1" onClick={() => inputRef.current?.click()}>{t('importPage.browse')}</Button>
               <input ref={inputRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
-              <div className="field-hint">{t('importPage.fileLimit')}</div>
+              <div className="mt-1 text-xs text-subtle">{t('importPage.fileLimit')}</div>
             </div>
             {file && (
-              <div className="row" style={{ justifyContent: 'space-between' }}>
-                <span className="file-chip">
-                  <FileText size={14} aria-hidden /> {file.name} <span className="subtle num">{fmtInt(file.size / 1024, lang)} KB</span>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="inline-flex min-w-0 items-center gap-2 rounded-lg border border-border bg-surface-2 py-1 pl-3 pr-1 text-[13px]">
+                  <FileText size={14} className="shrink-0 text-primary-text" aria-hidden />
+                  <span className="truncate font-medium">{file.name}</span>
+                  <span className="tabular text-subtle">{fmtInt(file.size / 1024, lang)} KB</span>
                   <IconButton icon={X} label={t('common.cancel')} size={13} onClick={() => setFile(null)} />
                 </span>
                 <Button variant="primary" icon={Upload} onClick={() => upload()} loading={busy}>
@@ -150,7 +189,7 @@ export default function ImportData() {
               <Button variant="primary" onClick={() => upload('update')} loading={busy}>{t('importPage.dupUpdate')}</Button>
             </>
           )}>
-          <ul className="muted" style={{ paddingLeft: 18, maxHeight: 220, overflow: 'auto', fontSize: 13 }}>
+          <ul className="max-h-56 list-disc overflow-auto pl-5 text-[13px] text-muted">
             {(dup.duplicates || []).map((n) => <li key={n}>{n}</li>)}
           </ul>
         </Dialog>

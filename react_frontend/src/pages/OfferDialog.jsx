@@ -48,7 +48,7 @@ export default function OfferDialog({ open, onClose, customer, onCreated }) {
     return (
       <Dialog open={open} onClose={onClose} title={t('offers.singleTitle')} width={520}
         footer={<><CopyButton value={created.message} label={t('member.copyMessage')} variant="secondary" size="md" /><Button variant="primary" onClick={onClose}>{t('common.close')}</Button></>}>
-        <div className="stack" style={{ gap: 16 }}>
+        <div className="flex flex-col gap-4">
           <OfferCode code={created.code} />
           <Field label={t('offers.messageLabel')}>
             <Textarea readOnly value={created.message} rows={4} />
@@ -70,7 +70,7 @@ export default function OfferDialog({ open, onClose, customer, onCreated }) {
       {!d && !info.error && <Skeleton height={14} />}
       {info.error && <ErrorState message={info.error} onRetry={info.reload} />}
       {d && (
-        <div className="stack" style={{ gap: 16 }}>
+        <div className="flex flex-col gap-4">
           {error && <ErrorState message={error} />}
           <Field label={t('offers.discount')}>
             <Segmented label={t('offers.discount')} value={pct} onChange={setDiscount}
@@ -81,15 +81,15 @@ export default function OfferDialog({ open, onClose, customer, onCreated }) {
               options={d.validDaysOptions.map((x) => ({ value: x, label: t('offers.days', { n: x }) }))} />
           </Field>
           {price ? (
-            <p className="notice">{t('offers.singlePreview', { a: money(price), b: money(price - cost), c: money(cost) })}</p>
-          ) : <p className="notice">{t('offers.noPrice')}</p>}
+            <p className="rounded-lg border border-primary/25 bg-primary-soft px-3.5 py-3 text-[13px] text-primary-text">{t('offers.singlePreview', { a: money(price), b: money(price - cost), c: money(cost) })}</p>
+          ) : <p className="rounded-lg border border-border bg-surface-2 px-3.5 py-3 text-[13px] text-muted">{t('offers.noPrice')}</p>}
           {isAdmin ? (
-            <p className="field-hint">
+            <p className="text-xs text-muted">
               {t('offers.managerNoLimit')}{' '}
-              <Link to="/app/settings" onClick={onClose}>{t('offers.setAllowance')}</Link>
+              <Link to="/app/settings" onClick={onClose} className="font-medium text-primary-text underline-offset-2 hover:underline">{t('offers.setAllowance')}</Link>
             </p>
           ) : (
-            <p className={`field-hint${over ? ' is-over' : ''}`}>
+            <p className={over ? 'text-xs font-medium text-high-text' : 'text-xs text-muted'}>
               {d.budget > 0
                 ? t('offers.allowanceText', { a: money(d.spent), b: money(d.budget), c: money(d.remaining) })
                 : t('offers.allowanceNoneStaff')}

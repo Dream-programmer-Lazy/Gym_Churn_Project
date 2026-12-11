@@ -5,10 +5,10 @@ import { api, errorText } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { usePrefs } from '../lib/prefs';
 import { useApi } from '../lib/useApi';
-import { fmtDate } from '../lib/format';
+import { fmtDate, fmtInt, initials } from '../lib/format';
 import { parseMoney } from '../lib/member';
 import {
-  Button, Card, ConfirmDialog, Dialog, ErrorState, Field, IconButton, Input, PageHeader, Segmented, TableSkeleton, Tag,
+  Avatar, Button, Card, ConfirmDialog, Dialog, ErrorState, Field, IconButton, Input, PageHeader, Segmented, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSkeleton, Tag,
 } from '../ui';
 
 function BudgetRow({ region }) {
@@ -16,7 +16,8 @@ function BudgetRow({ region }) {
   const s = useApi('/settings', { region }, region);
   const [value, setValue] = useState(null);
   const [saving, setSaving] = useState(false);
-  const shown = value ?? (s.data ? String(s.data.staffMonthlyBudget) : '');
+  // Hiện số có dấu phân cách hàng nghìn cho dễ đọc; parseMoney bỏ dấu khi lưu
+  const shown = value ?? (s.data ? fmtInt(s.data.staffMonthlyBudget, region === 'vn' ? 'vi' : 'en') : '');
 
   const save = async () => {
     const n = parseMoney(shown || '0');
@@ -34,11 +35,11 @@ function BudgetRow({ region }) {
   };
 
   return (
-    <div className="row" style={{ alignItems: 'flex-end' }}>
+    <div className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-surface-2 px-4 py-3.5">
       <Field label={t(`market.${region}`)} htmlFor={`budget-${region}`}
         hint={s.data?.updatedAt ? `${fmtDate(s.data.updatedAt, lang)}${s.data.updatedBy ? ` · ${s.data.updatedBy}` : ''}` : undefined}>
         <Input id={`budget-${region}`} inputMode="numeric" value={shown} onChange={(e) => setValue(e.target.value)}
-          suffix={region === 'vn' ? 'VND' : 'USD'} style={{ width: 240 }} disabled={!s.data} />
+          suffix={region === 'vn' ? 'VND' : 'USD'} className="w-60" disabled={!s.data} />
       </Field>
       <Button onClick={save} loading={saving} disabled={value === null}>{t('common.save')}</Button>
     </div>
@@ -77,7 +78,7 @@ function AddUser({ open, onClose, onCreated }) {
             disabled={!form.fullName.trim() || !form.username.trim() || form.password.length < 6}>{t('settings.addUser')}</Button>
         </>
       )}>
-      <form id="add-user" className="stack" style={{ gap: 14 }} onSubmit={submit}>
+      <form id="add-user" className="flex flex-col gap-4" onSubmit={submit}>
         {error && <ErrorState message={error} />}
         <Field label={t('settings.colName')} htmlFor="u-name"><Input id="u-name" value={form.fullName} onChange={set('fullName')} /></Field>
         <Field label={t('settings.colUsername')} htmlFor="u-username"><Input id="u-username" value={form.username} onChange={set('username')} autoComplete="off" /></Field>
@@ -116,11 +117,11 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="stack">
-      <PageHeader title={t('nav.settings')} description={t('settings.lead')} />
+    <div className="flex flex-col gap-5">
+      <PageHeader className="mb-1" title={t('nav.settings')} description={t('settings.lead')} />
 
       <Card title={t('settings.budgetTitle')} description={t('settings.budgetText')}>
-        <div className="stack" style={{ gap: 16 }}>
+        <div className="grid gap-3 xl:grid-cols-2">
           <BudgetRow region="vn" />
           <BudgetRow region="global" />
         </div>
@@ -128,30 +129,39 @@ export default function SettingsPage() {
 
       <Card title={t('settings.usersTitle')} padded={false}
         actions={<Button size="sm" variant="primary" icon={Plus} onClick={() => setAdding(true)}>{t('settings.addUser')}</Button>}>
-        {users.error && !users.data && <div className="card-body"><ErrorState message={users.error} onRetry={users.reload} /></div>}
+        {users.error && !users.data && <div className="p-5"><ErrorState message={users.error} onRetry={users.reload} /></div>}
         {!users.data && !users.error && <TableSkeleton rows={3} cols={4} />}
         {users.data && (
-          <div className="table-wrap"><table className="table">
-            <thead>
-              <tr><th>{t('settings.colName')}</th><th>{t('settings.colUsername')}</th><th>{t('settings.colRole')}</th><th>{t('settings.colCreated')}</th><th /></tr>
-            </thead>
-            <tbody>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('settings.colName')}</TableHead><TableHead>{t('settings.colUsername')}</TableHead>
+                <TableHead>{t('settings.colRole')}</TableHead><TableHead>{t('settings.colCreated')}</TableHead><TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {users.data.map((u) => {
                 const isMe = u.username === user.username;
                 return (
-                  <tr key={u._id}>
-                    <td className="cell-name">{u.fullName} {isMe && <Tag tone="accent">{t('settings.you')}</Tag>}</td>
-                    <td className="muted">{u.username}</td>
-                    <td>{t(`role.${u.role}`)}</td>
-                    <td className="muted num">{fmtDate(u.createdAt, lang)}</td>
-                    <td className="cell-actions">
+                  <TableRow key={u._id}>
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <Avatar text={initials(u.fullName)} />
+                        <span className="font-semibold">{u.fullName}</span>
+                        {isMe && <Tag tone="accent">{t('settings.you')}</Tag>}
+                      </div>
+                    </TableCell>
+                    <TableCell className="font-mono text-xs text-muted">{u.username}</TableCell>
+                    <TableCell>{t(`role.${u.role}`)}</TableCell>
+                    <TableCell className="tabular text-muted">{fmtDate(u.createdAt, lang)}</TableCell>
+                    <TableCell className="w-12 text-right">
                       {!isMe && <IconButton icon={Trash2} label={t('settings.deleteUser', { name: u.fullName })} onClick={() => setRemoving(u)} />}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 );
               })}
-            </tbody>
-          </table></div>
+            </TableBody>
+          </Table>
         )}
       </Card>
 

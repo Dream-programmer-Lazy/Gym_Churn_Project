@@ -3,12 +3,13 @@ HUẤN LUYỆN MÔ HÌNH DỰ BÁO RỜI BỎ — 1 MÔ HÌNH, 7 CỘT, 2 THỊ 
 ------------------------------------------------------------------
 Quyết định đã chốt (lộ trình, cập nhật 24/11):
     - Chỉ dùng Logistic Regression với class_weight='balanced' (kèm StandardScaler).
-    - Dùng 7 cột chung cho cả 2 thị trường (xem FEATURES).
+    - Dùng 7 cột chung cho cả 2 thị trường (xem FEATURES). Từ 12/2026: Group_visits thay Avg_additional_charges_total,
+      để khớp file CSV thật của phòng tập.
     - Giữ nguyên file dữ liệu gốc (13 cột); việc chọn 7 cột nằm trong code này.
 
 Tạo ra:
-    vn_model.pkl       <- huấn luyện từ gym_churn_vn_synthetic.csv (tiền: nghìn VNĐ)
-    global_model.pkl   <- huấn luyện từ gym_churn_us.csv           (tiền: USD)
+    vn_model.pkl       <- huấn luyện từ gym_churn_vn_synthetic.csv
+    global_model.pkl   <- huấn luyện từ gym_churn_us.csv
     model_metrics_vn.json / model_metrics_global.json  (bản dễ đọc, dùng cho tab Metrics và báo cáo)
 
 Mỗi file .pkl là một "gói" (dict) chứa:
@@ -45,14 +46,14 @@ from sklearn.preprocessing import StandardScaler
 BASE_DIR = Path(__file__).resolve().parent
 
 # 7 cột dùng cho mô hình — ĐÚNG THỨ TỰ này được dùng ở cả train và predict
-FEATURES = [
-    'Lifetime',
-    'Avg_class_frequency_current_month',
-    'Avg_class_frequency_total',
-    'Age',
-    'Avg_additional_charges_total',
-    'Month_to_end_contract',
+FEATURES = [            # đúng 7 cột thông tin trong file CSV của phòng tập (12/2026: thay chi tiêu thêm bằng lớp nhóm)
     'Contract_period',
+    'Group_visits',        # 0 = không tham gia lớp tập nhóm, 1 = có
+    'Age',
+    'Month_to_end_contract',
+    'Lifetime',
+    'Avg_class_frequency_total',
+    'Avg_class_frequency_current_month',
 ]
 # 13 cột gốc của bộ dữ liệu — CHỈ dùng cho bảng so sánh trong báo cáo
 ALL_13_FEATURES = [
@@ -213,7 +214,7 @@ def train_region(key: str, cfg: dict) -> dict:
     }
 
     bundle = {
-        'schema_version': 'gym-region-model-v2',
+        'schema_version': 'gym-region-model-v3',   # v3: Group_visits thay Avg_additional_charges_total
         'region': key,
         'label_vi': cfg['label_vi'],
         'currency': cfg['currency'],
@@ -228,7 +229,7 @@ def train_region(key: str, cfg: dict) -> dict:
         'model_name': MODEL_NAME,
         'model_type': 'logistic',
         'features': FEATURES,
-        'binary_features': [],                 # 7 cột đều là số (giữ khóa để code cũ không lỗi)
+        'binary_features': ['Group_visits'],     # cột chỉ nhận 0 / 1
         'contract_values': sorted(int(v) for v in X_train['Contract_period'].unique()),
         'thresholds': THRESHOLDS,
         'profile': build_profile(X_train),

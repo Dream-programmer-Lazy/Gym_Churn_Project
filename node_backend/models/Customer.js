@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 
 // Một yếu tố ảnh hưởng tới nguy cơ (Flask trả về dạng có cấu trúc -> frontend tự viết câu VI/EN)
 const factorSchema = new mongoose.Schema({
-    field: { type: String },        // Age | Contract_period | Month_to_end_contract | Lifetime | Avg_additional_charges_total | frequency_trend
+    field: { type: String },        // Age | Contract_period | Month_to_end_contract | Lifetime | Group_visits | frequency_trend
     state: { type: String },        // low | high | down | up | stable_low | stable_high
     value: { type: Number },        // giá trị của hội viên (đơn vị mô hình)
     mean: { type: Number },         // trung bình thị trường (đơn vị mô hình)
@@ -55,8 +55,12 @@ const customerSchema = new mongoose.Schema({
 
     // --- 7 CHỈ SỐ ĐẦU VÀO ---
     Contract_period: { type: Number, required: true },
+    // 0 = không tham gia lớp tập nhóm, 1 = có. KHÔNG đặt mặc định: hồ sơ cũ thiếu cột này sẽ được báo "Thiếu"
+    // khi đánh giá lại, thay vì âm thầm coi là 0 (xem scripts/them_group_visits.js).
+    Group_visits: { type: Number, min: 0, max: 1 },
     Age: { type: Number, required: true },
-    Avg_additional_charges_total: { type: Number, default: 0 },   // vn: nghìn VNĐ/tháng | global: USD
+    // Cột của mô hình cũ (trước 12/2026), không còn dùng để đánh giá. Giữ để không mất dữ liệu đã nhập.
+    Avg_additional_charges_total: { type: Number },
     Month_to_end_contract: { type: Number, default: 0 },
     Lifetime: { type: Number, default: 0 },
     Avg_class_frequency_total: { type: Number, default: 0 },

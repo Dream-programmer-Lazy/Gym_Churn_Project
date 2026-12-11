@@ -471,4 +471,7 @@ button.chip:focus-visible { box-shadow: var(--focus-ring); }
   .call-card-act > * { flex: 1; }
   .call-card-act .btn, .call-card-act .select { height: 44px; }
   button.chip { height: 36px; padding: 0 12px; font-size: var(--fs-13); }
+  /* Nút kết quả cuộc gọi là thao tác chính trên điện thoại: 44px như các nút khác, chia 2 cột đều nhau */
+  .result-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .result-chips button.chip { height: 44px; border-radius: 22px; justify-content: center; font-size: var(--fs-14); }
 }

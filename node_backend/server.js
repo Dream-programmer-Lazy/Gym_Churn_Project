@@ -9,10 +9,11 @@ const mongoose = require('mongoose');
 const { verifyToken, requireStaff } = require('./middleware/auth');
 const authRoutes = require('./routes/auth');           // Đăng nhập + tài khoản Admin/Staff
 const customerRoutes = require('./routes/customer');   // Hội viên, đánh giá nguy cơ, chăm sóc
-const predictRoutes = require('./routes/predict');     // Đánh giá nhanh không lưu (cần đăng nhập)
+const predictRoutes = require('./routes/predict');     // Chấm điểm dùng thử, không lưu (công khai, có giới hạn tần suất)
 const offerRoutes = require('./routes/offers');        // Ưu đãi giữ chân
 const settingRoutes = require('./routes/settings');    // Cài đặt theo thị trường
 const { wakeFlask } = require('./utils/ai');
+const { publicLimit } = require('./middleware/publicLimit');
 
 /*
  * Chạy được ở 2 chế độ:
@@ -73,6 +74,10 @@ app.get('/api/health', async (req, res) => {
     res.status(connected ? 200 : 503).json({ status: connected ? 'ok' : 'degraded', mongo: connected ? 'connected' : 'disconnected' });
 });
 
+// Chấm điểm dùng thử (màn Bắt đầu ở trang chủ): KHÔNG cần đăng nhập, KHÔNG đọc / ghi MongoDB.
+// Gắn trước bước chờ DB để vẫn chạy được khi Atlas chậm. Giới hạn số lần gọi theo IP (middleware/publicLimit.js).
+app.use('/api/predict', publicLimit, predictRoutes);
+
 // Mọi API khác chờ có kết nối DB rồi mới chạy
 app.use('/api', async (req, res, next) => {
     try {
@@ -85,10 +90,9 @@ app.use('/api', async (req, res, next) => {
 });
 
 // Gắn các API vào hệ thống
-// Phần mềm nội bộ: mọi API (trừ đăng nhập) yêu cầu tài khoản Admin hoặc Staff
+// Phần mềm nội bộ: mọi API còn lại (trừ đăng nhập và /api/predict ở trên) yêu cầu tài khoản Admin hoặc Staff
 app.use('/api/auth', authRoutes);
 app.use('/api/customers', verifyToken, requireStaff, customerRoutes);
-app.use('/api/predict', verifyToken, requireStaff, predictRoutes);
 app.use('/api/offers', verifyToken, requireStaff, offerRoutes);
 app.use('/api/settings', verifyToken, requireStaff, settingRoutes);
 

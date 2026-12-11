@@ -28,7 +28,7 @@ const fakeMembers = (n) => Array.from({ length: n }, (_, i) => {
         Age: 18 + (i % 40),
         Avg_class_frequency_total: total,
         Avg_class_frequency_current_month: Math.max(0, total - (i % 3) * 0.6),
-        Avg_additional_charges_total: 50 + (i % 10) * 40,
+        Group_visits: i % 2,
         prediction: { risk_level: i % 2 ? 'Thấp' : 'Trung bình' },
     };
 });
@@ -38,7 +38,7 @@ test('IT-RISK-01: Đánh giá nhanh qua Node -> Flask: điểm 0-100 và mức k
     const r = await call(srv.url, 'POST', '/api/predict', {
         token: tokenFor('Staff'),
         body: { region: 'vn', lang: 'vi', Contract_period: 1, Month_to_end_contract: 0, Lifetime: 1, Age: 22,
-            Avg_class_frequency_total: 2.5, Avg_class_frequency_current_month: 0.5, Avg_additional_charges_total: 60 },
+            Avg_class_frequency_total: 2.5, Avg_class_frequency_current_month: 0.5, Group_visits: 0 },
     });
     assert.equal(r.status, 200);
     const p = r.body.probability_percent;

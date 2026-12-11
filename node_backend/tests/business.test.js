@@ -136,7 +136,7 @@ test('UT-MEM-01: Thêm hội viên với gói không có ở thị trường -> 
     const r = await call(srv.url, 'POST', '/api/customers', {
         token: tokenFor('Staff'),
         body: { fullName: 'John Doe', region: 'global', Contract_period: 3, Age: 30, Lifetime: 2, Month_to_end_contract: 1,
-            Avg_class_frequency_total: 2, Avg_class_frequency_current_month: 2, Avg_additional_charges_total: 50 },
+            Avg_class_frequency_total: 2, Avg_class_frequency_current_month: 2, Group_visits: 1 },
     });
     assert.equal(r.status, 400);
     assert.match(r.body.error, /Gói 3 tháng không có ở thị trường Quốc tế/);
@@ -205,9 +205,9 @@ test('UT-IMP-04: File CSV trên 4 MB -> 413', async () => {
 
 test('UT-IMP-05: Đọc CSV xuất từ Excel tiếng Việt: dấu chấm phẩy, BOM, ngoặc kép, tiêu đề tiếng Việt', () => {
     const { parseCsv } = require('../utils/ai');
-    const csv = '﻿Họ tên;Tuổi;Gói tập (tháng);Số tháng còn lại;Số tháng là hội viên;Buổi/tuần trung bình;Buổi/tuần tháng này;Chi tiêu thêm/tháng (nghìn đồng)\r\n'
-        + '"Nguyễn Văn An; Q1";25;6;3;4;2,5;1;150\r\n\r\n'
-        + 'Trần Thị B;31;12;10;14;3;3;80\r\n';
+    const csv = '﻿Họ tên;Tuổi;Gói tập (tháng);Số tháng còn lại;Số tháng là hội viên;Buổi/tuần trung bình;Buổi/tuần tháng này;Lớp nhóm (0/1)\r\n'
+        + '"Nguyễn Văn An; Q1";25;6;3;4;2,5;1;1\r\n\r\n'
+        + 'Trần Thị B;31;12;10;14;3;3;0\r\n';
     const { rows, missingColumns, delimiter } = parseCsv(Buffer.from(csv, 'utf8'));
     assert.equal(delimiter, ';');
     assert.deepEqual(missingColumns, []);

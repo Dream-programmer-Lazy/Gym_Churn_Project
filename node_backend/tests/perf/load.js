@@ -22,7 +22,7 @@ const member = (i) => {
         _id: `64b${String(i).padStart(21, '0')}`, fullName: `Hội viên ${i}`, Contract_period: plan,
         Month_to_end_contract: i % (plan + 1), Lifetime: i % 24, Age: 18 + (i % 40),
         Avg_class_frequency_total: total, Avg_class_frequency_current_month: Math.max(0, total - (i % 3) * 0.6),
-        Avg_additional_charges_total: 50 + (i % 10) * 40, prediction: { risk_level: 'Thấp' },
+        Group_visits: i % 2, prediction: { risk_level: 'Thấp' },
     };
 };
 
@@ -38,7 +38,7 @@ const run = async () => {
 
     // P1
     const body = { region: 'vn', lang: 'vi', Contract_period: 3, Month_to_end_contract: 1, Lifetime: 3, Age: 25,
-        Avg_class_frequency_total: 2, Avg_class_frequency_current_month: 1, Avg_additional_charges_total: 120 };
+        Avg_class_frequency_total: 2, Avg_class_frequency_current_month: 1, Group_visits: 1 };
     await call(srv.url, 'POST', '/api/predict', { token: staff, body });   // làm nóng
     const TOTAL = 1000;
     const CONCURRENCY = 20;

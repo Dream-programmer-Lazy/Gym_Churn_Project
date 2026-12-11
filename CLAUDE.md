@@ -7,6 +7,7 @@ Phần mềm B2B nội bộ cho phòng tập: dự đoán hội viên có nguy c
 - `react_frontend/`: React 19 + Vite, react-router v7. Chạy ở cổng 5173.
 - `node_backend/`: Express 5 + Mongoose, JWT. Chạy ở cổng 3001. Kết nối MongoDB Atlas qua `node_backend/.env`.
 - `flask_ai/`: Flask cổng 5000. Hai mô hình Logistic Regression: `vn` (Việt Nam) và `global` (Quốc tế).
+- 7 cột của mô hình (từ 12/2026): `Contract_period`, `Group_visits` (0/1), `Age`, `Month_to_end_contract`, `Lifetime`, `Avg_class_frequency_total`, `Avg_class_frequency_current_month`. `Avg_additional_charges_total` không còn dùng (chỉ giữ dữ liệu cũ). Hồ sơ cũ thiếu `Group_visits`: xem `node_backend/scripts/them_group_visits.js` (chỉ xem trước, không tự chạy `--apply`).
 
 Cách chạy cả ba và các lỗi hay gặp: xem skill `run-app`.
 
@@ -15,17 +16,22 @@ Cách chạy cả ba và các lỗi hay gặp: xem skill `run-app`.
 - Chỉ có 2 vai trò:
   - **Admin**: chủ phòng tập / quản lý vận hành.
   - **Staff**: CSKH, Sales, PT.
-- Không có vai trò hội viên và không có trang công khai nào ngoài Landing (`/`) và Login (`/login`). Mọi thứ trong `/app` đều phải đăng nhập.
+- Không có vai trò hội viên. Trang công khai chỉ có: Bắt đầu (`/`, `src/pages/Start.jsx`), Nhập liệu thủ công (`/nhap-thu-cong`, `src/pages/TryForm.jsx`), Giới thiệu (`/gioi-thieu`, `Landing.jsx`) và Login (`/login`). Mọi thứ trong `/app` đều phải đăng nhập.
+- Màn Bắt đầu cho người chưa đăng nhập nhập tay một hội viên hoặc tải CSV để chấm điểm, rồi xuất kết quả ra CSV. Chỉ gọi `/api/predict` (API công khai duy nhất, không đọc / ghi MongoDB, giới hạn tần suất theo IP trong `middleware/publicLimit.js`). Không mở thêm API ghi dữ liệu nào cho người chưa đăng nhập.
 - Màn chỉ dành cho Admin: Tổng quan, Nhập dữ liệu, Cài đặt. Phía backend dùng `requireAdmin`.
 - Điểm nguy cơ là `round(probability_percent)` và luôn hiển thị kèm `%`. Từ 70% là Nguy cơ cao, từ 50% là Cần lưu ý.
+- Thị trường và ngôn ngữ luôn đi cùng nhau ở mọi màn hình: Việt Nam = tiếng Việt, Quốc tế = tiếng Anh. Đổi một bên thì bên kia đổi theo (`src/lib/prefs.jsx`).
 - Trong DB, `risk_level` vẫn là `'Cao' | 'Trung bình' | 'Thấp'`. Giao diện quy đổi qua `levelOf()` trong `src/lib/risk.js`.
 
 ## Quy tắc giao diện (bắt buộc)
 
 - Không dùng emoji. Icon chỉ dùng `lucide-react`.
 - Không dùng backdrop-blur, glow hay bóng đổ nặng. Viền phẳng 1px, phong cách Linear / Stripe.
-- Số dùng `tabular-nums` (class `num`).
-- Chỉ dùng component trong `src/ui/index.jsx` và class trong `src/styles/ui.css`. Màu chỉ lấy từ token trong `src/index.css`, không tự đặt mã màu riêng trong màn hình.
+- Số dùng `tabular-nums` (class `tabular`).
+- Giao diện viết bằng Tailwind CSS v4 (class trong JSX) theo kiểu shadcn/ui. Không thêm file CSS theo màn hình; `src/main.css` chỉ nối token sang tên màu Tailwind (`bg-surface`, `text-muted`, `border-border`, `bg-primary`, `text-high-text`…).
+- Dùng component dựng sẵn: `src/ui` (Button, Card, KpiRow/KpiTile, Table/SortHead/NameCell, Dialog/Drawer/ConfirmDialog, Segmented…) và component gốc trong `src/components/ui` (button, card, dialog, dropdown-menu, input, table). Ghép class bằng `cn()` (`src/lib/utils.js`). Màu theo mức nguy cơ lấy từ `src/lib/levelStyle.js`. Màu chỉ lấy từ token trong `src/index.css`, không tự đặt mã màu riêng trong màn hình, không ghép tên class động kiểu `bg-${x}` (Tailwind không nhận ra).
+- Chuyển động dùng `motion/react` với component `m.` (đã bọc `LazyMotion` trong `App.jsx`), ngắn (dưới 0,6 giây), không nảy mạnh; `MotionConfig reducedMotion="user"` tôn trọng cài đặt giảm chuyển động.
+- Mỗi trang tải riêng (`React.lazy` trong `App.jsx`), lỗi giao diện được `ErrorBoundary` bắt.
 - Mọi chữ hiển thị phải nằm trong `src/lib/copy.js`, có đủ cả `vi` và `en`, gọi qua `t(key, vars)`. Số ít tiếng Anh dùng khóa `_one`.
 - Không để lộ thuật ngữ máy học (model, probability, feature, churn…) hay tên cột DB (`Avg_class_frequency_…`) ra giao diện.
 - Bộ lọc, trang và sắp xếp của danh sách lưu trong URL qua `useUrlState`. Khi mở hồ sơ hội viên, truyền `state: { from, fromKey }` để nút quay lại trả về đúng chỗ (`fromKey` là khóa chữ như `'nav.outreach'`, không phải chữ đã dịch).

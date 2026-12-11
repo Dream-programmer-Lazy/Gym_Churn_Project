@@ -1,5 +1,6 @@
 /**
- * ĐÁNH GIÁ NHANH, KHÔNG LƯU DỮ LIỆU — chỉ Admin/Staff (server.js chặn người chưa đăng nhập)
+ * CHẤM ĐIỂM DÙNG THỬ, KHÔNG LƯU DỮ LIỆU — CÔNG KHAI (màn Bắt đầu ở trang chủ, không cần đăng nhập).
+ * server.js gắn route này trước bước chờ MongoDB và giới hạn tần suất theo IP (middleware/publicLimit.js).
  * ---------------------------------------------------------------------
  * GET  /api/predict/model-info?region=vn&lang=vi -> khoảng giá trị, gói tập, đơn vị tiền (dựng form)
  * POST /api/predict                              -> dự báo 1 hội viên  (body: region, lang, 7 cột)
@@ -11,7 +12,7 @@ const express = require('express');
 const router = express.Router();
 const multer = require('multer');
 const {
-    AiError, normalizeRegion, normalizeLang, pickFeatures,
+    AiError, normalizeRegion, normalizeLang, pickFeatures, parseChurn,
     callFlask, predictOne, predictBatch, parseCsv, sendError,
 } = require('../utils/ai');
 
@@ -77,6 +78,8 @@ router.post('/csv', uploadCsv, async (req, res) => {
                 line: row.__line,
                 fullName: row.fullName || '',
                 actualPhoneNumber: row.actualPhoneNumber || '',
+                memberId: row.memberId || '',
+                actual: parseChurn(row.Churn),   // cột Churn của file (nếu có): để so sánh với kết quả đánh giá
                 input: featureRows[idx],
                 ...(r.ok
                     ? {
@@ -92,7 +95,10 @@ router.post('/csv', uploadCsv, async (req, res) => {
             };
         });
 
-        res.status(200).json({ region, lang: results.find((r) => r.ok)?.lang || lang, summary, results: merged });
+        res.status(200).json({
+            region, lang: results.find((r) => r.ok)?.lang || lang, summary, results: merged,
+            hasActual: merged.some((r) => r.actual !== null),
+        });
     } catch (error) {
         sendError(res, error, en ? 'Could not process the CSV file.' : 'Lỗi khi xử lý file CSV.');
     }

@@ -1,14 +1,16 @@
 """
 FLASK AI API — DỰ BÁO RỜI BỎ THEO THỊ TRƯỜNG (SONG NGỮ VI / EN)
 ---------------------------------------------------------------
-Một mô hình duy nhất: Logistic Regression cân bằng, 7 cột (xem train_model.py).
+Một mô hình duy nhất: Logistic Regression cân bằng, 7 cột (xem train_model.py):
+    Contract_period, Group_visits (0/1), Age, Month_to_end_contract, Lifetime,
+    Avg_class_frequency_total, Avg_class_frequency_current_month
 Nạp 2 gói mô hình do train_model.py tạo ra:
-    vn_model.pkl      (region = "vn",     tiền: nghìn VNĐ)
-    global_model.pkl  (region = "global", tiền: USD)
+    vn_model.pkl      (region = "vn")
+    global_model.pkl  (region = "global")
 
 Endpoints:
     GET  /health
-    GET  /model-info?region=vn&lang=vi     -> khoảng giá trị, gói tập, đơn vị tiền (dựng form)
+    GET  /model-info?region=vn&lang=vi     -> khoảng giá trị, gói tập (dựng form)
     GET  /metrics?region=vn                -> Accuracy/Precision/Recall/F1/AUC + bảng so sánh cho báo cáo
     POST /predict                          -> dự báo 1 hội viên
     POST /predict-batch                    -> dự báo nhiều hội viên (CSV, "Chấm điểm ngay"): cả lô vào mô hình 1 lần
@@ -52,7 +54,7 @@ def require_api_key():
     return None
 
 MODEL_FILES = {'vn': 'vn_model.pkl', 'global': 'global_model.pkl'}
-REQUIRED_SCHEMA = 'gym-region-model-v2'
+REQUIRED_SCHEMA = 'gym-region-model-v3'   # v3: Group_visits thay Avg_additional_charges_total
 DEFAULT_REGION = 'vn'
 DEFAULT_LANG = {'vn': 'vi', 'global': 'en'}
 LANGS = ('vi', 'en')
@@ -62,6 +64,7 @@ MAX_FREQ_PER_WEEK = 7
 MAX_BATCH_ROWS = 5000
 FREQ_TOTAL = 'Avg_class_frequency_total'
 FREQ_CURRENT = 'Avg_class_frequency_current_month'
+GROUP = 'Group_visits'   # cột 0/1: có tham gia lớp tập nhóm không
 MIN_IMPACT = 0.15   # log-odds: yếu tố ảnh hưởng nhỏ hơn mức này coi là nhiễu, không đưa lên làm "lý do"
 
 # ---------------------------------------------------------------------------
@@ -74,7 +77,7 @@ FIELD_LABEL = {
     FREQ_CURRENT:                   {'vi': 'Số buổi tập/tuần trong tháng gần nhất', 'en': 'Visits per week last month'},
     FREQ_TOTAL:                     {'vi': 'Số buổi tập/tuần từ khi đăng ký', 'en': 'Visits per week since joining'},
     'Age':                          {'vi': 'Tuổi', 'en': 'Age'},
-    'Avg_additional_charges_total': {'vi': 'Chi tiêu thêm mỗi tháng', 'en': 'Extra monthly spend'},
+    GROUP:                          {'vi': 'Tham gia lớp tập nhóm', 'en': 'Joins group classes'},
     'Month_to_end_contract':        {'vi': 'Số tháng còn lại của hợp đồng', 'en': 'Months left on contract'},
     'Contract_period':              {'vi': 'Thời hạn gói tập', 'en': 'Plan length'},
 }
@@ -95,7 +98,7 @@ TITLES = {
     'Contract_period': {'low': {'vi': 'Gói tập ngắn hạn', 'en': 'Short-term plan'}, 'high': {'vi': 'Gói tập dài hạn', 'en': 'Long-term plan'}},
     'Month_to_end_contract': {'low': {'vi': 'Hợp đồng sắp hết hạn', 'en': 'Contract ending soon'}, 'high': {'vi': 'Hợp đồng còn dài', 'en': 'Plenty of time left on contract'}},
     'Lifetime':        {'low': {'vi': 'Hội viên còn mới', 'en': 'Fairly new member'}, 'high': {'vi': 'Gắn bó lâu năm', 'en': 'Long-standing member'}},
-    'Avg_additional_charges_total': {'low': {'vi': 'Ít chi tiêu dịch vụ thêm', 'en': 'Low extra spending'}, 'high': {'vi': 'Chi tiêu dịch vụ thêm cao', 'en': 'High extra spending'}},
+    GROUP:             {'low': {'vi': 'Không tham gia lớp tập nhóm', 'en': 'Does not join group classes'}, 'high': {'vi': 'Có tham gia lớp tập nhóm', 'en': 'Joins group classes'}},
     'frequency_trend': {
         'down':        {'vi': 'Tần suất tập giảm mạnh', 'en': 'Visits are dropping'},
         'up':          {'vi': 'Tần suất tập tăng', 'en': 'Visits are increasing'},
@@ -113,8 +116,8 @@ ACTION_TIPS = {
                                      'en': 'Give extra onboarding support during the first 3 months.'},
     'Contract_period':              {'vi': 'Đề xuất nâng cấp lên gói dài hạn kèm ưu đãi.',
                                      'en': 'Offer an upgrade to a longer plan with a discount.'},
-    'Avg_additional_charges_total': {'vi': 'Tặng thử một dịch vụ đi kèm (đồ uống, PT, đo InBody).',
-                                     'en': 'Offer a free add-on service to try (drinks, PT, body scan).'},
+    GROUP:                          {'vi': 'Mời tham gia thử một lớp tập nhóm để có thêm bạn tập.',
+                                     'en': 'Invite them to try a group class to meet other members.'},
     'Age':                          {'vi': 'Đề xuất chương trình tập phù hợp với độ tuổi.',
                                      'en': 'Suggest a training programme suited to their age.'},
 }
@@ -147,6 +150,9 @@ MSG = {
     'new_member':   {'vi': 'Hội viên mới dưới 1 tháng thường có tần suất trung bình bằng tần suất tháng gần nhất.',
                      'en': 'For members under 1 month, both visit numbers are usually the same.'},
     'avg_detail':   {'vi': '{value}. Trung bình thị trường là {mean}.', 'en': '{value}. Market average is {mean}.'},
+    'binary':       {'vi': "'{label}' chỉ nhận 0 (không) hoặc 1 (có).", 'en': "'{label}' must be 0 (no) or 1 (yes)."},
+    'group_detail': {'vi': 'Khoảng {pct}% hội viên của thị trường có tham gia lớp nhóm.',
+                     'en': 'About {pct}% of members in this market join group classes.'},
     'trend_detail': {'vi': 'Từ {t} xuống {c} buổi/tuần. Trung bình thị trường là {m} buổi.',
                      'en': 'From {t} to {c} visits a week. Market average is {m}.'},
     'trend_up':     {'vi': 'Từ {t} lên {c} buổi/tuần. Trung bình thị trường là {m} buổi.',
@@ -202,16 +208,12 @@ def fmt_num(value, lang, digits=2):
     return s
 
 
-def fmt_money(value, region, lang):
-    if region == 'vn':                       # mô hình VN tính bằng nghìn VNĐ
-        dong = round(float(value) * 1000)
-        return f"{dong:,.0f}".replace(',', '.') + 'đ'
-    return f"${float(value):,.0f}" if lang == 'en' else f"{float(value):,.0f} USD".replace(',', '.')
+YES_NO = {1: {'vi': 'Có', 'en': 'Yes'}, 0: {'vi': 'Không', 'en': 'No'}}
 
 
 def fmt_value(field, value, region, lang):
-    if field == 'Avg_additional_charges_total':
-        return fmt_money(value, region, lang)
+    if field == GROUP:
+        return YES_NO[1 if float(value) >= 0.5 else 0][lang]
     unit = UNIT.get(field, {}).get(lang, '')
     if lang == 'en' and float(value) == 1 and unit in ('months', 'years'):
         unit = unit[:-1]                      # 1 month / 1 year (số ít tiếng Anh)
@@ -253,6 +255,9 @@ def validate(raw, region, bundle, lang):
         if num < 0:
             errors.append({'field': f, 'message': tr('negative', lang, label=label)})
             continue
+        if f in bundle.get('binary_features', []) and num not in (0, 1):
+            errors.append({'field': f, 'message': tr('binary', lang, label=label)})
+            continue
         values[f] = num
 
     if errors:
@@ -276,7 +281,7 @@ def validate(raw, region, bundle, lang):
                                        value=fmt_num(contract, lang), allowed=allowed)})
 
     for f in features:
-        if f == 'Contract_period':
+        if f == 'Contract_period' or f in bundle.get('binary_features', []):
             continue
         lo, hi = profile[f]['min'], profile[f]['max']
         if values[f] < lo or values[f] > hi:
@@ -348,8 +353,12 @@ def explain(values, region, bundle, lang, top_k=3):
             continue
         x = values[f]
         mean = profile[f]['mean']
-        state = 'low' if x < mean else 'high'
-        detail = tr('avg_detail', lang, value=fmt_value(f, x, region, lang), mean=fmt_value(f, mean, region, lang))
+        if f == GROUP:   # cột 0/1: so với "trung bình" không có nghĩa, nói tỷ lệ hội viên tham gia lớp nhóm
+            state = 'high' if x >= 0.5 else 'low'
+            detail = tr('group_detail', lang, pct=round(mean * 100))
+        else:
+            state = 'low' if x < mean else 'high'
+            detail = tr('avg_detail', lang, value=fmt_value(f, x, region, lang), mean=fmt_value(f, mean, region, lang))
         items.append(_reason_item(f, state, contrib[f], detail, lang, x, {'mean': round(float(mean), 4)}))
 
     t, c = values[FREQ_TOTAL], values[FREQ_CURRENT]
@@ -495,7 +504,7 @@ def model_info():
     fields = []
     for f in bundle['features']:
         p = bundle['profile'][f]
-        fields.append({'name': f, 'label': label_of(f, lang), 'binary': False,
+        fields.append({'name': f, 'label': label_of(f, lang), 'binary': f in bundle.get('binary_features', []),
                        'train_min': p['min'], 'train_max': p['max'], 'p05': p['p05'], 'p95': p['p95'],
                        'median': p['median'], 'mean': p['mean']})
 

@@ -1,17 +1,30 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
+import { LazyMotion, MotionConfig } from 'motion/react';
 import { homeFor, useAuth } from './lib/auth';
+import { TrialProvider } from './lib/trial';
+import ErrorBoundary from './components/ErrorBoundary';
+import PageLoader from './components/PageLoader';
 import AppLayout from './layout/AppLayout';
-import Landing from './pages/Landing';
-import Login from './pages/Login';
-import Overview from './pages/Overview';
-import Outreach from './pages/Outreach';
-import Members from './pages/Members';
-import MemberDetail from './pages/MemberDetail';
-import Offers from './pages/Offers';
-import ImportData from './pages/ImportData';
-import SettingsPage from './pages/Settings';
 import NotFound, { AdminOnly } from './pages/NotFound';
+
+/*
+ * Tách code theo trang (React.lazy): trình duyệt chỉ tải phần code của trang đang mở.
+ * Trang chủ công khai không phải tải thư viện biểu đồ của trang Tổng quan, nên mở nhanh hơn.
+ */
+const Start = lazy(() => import('./pages/Start'));
+const TryForm = lazy(() => import('./pages/TryForm'));
+const Landing = lazy(() => import('./pages/Landing'));
+const Login = lazy(() => import('./pages/Login'));
+const Overview = lazy(() => import('./pages/Overview'));
+const Outreach = lazy(() => import('./pages/Outreach'));
+const Members = lazy(() => import('./pages/Members'));
+const MemberDetail = lazy(() => import('./pages/MemberDetail'));
+const Offers = lazy(() => import('./pages/Offers'));
+const ImportData = lazy(() => import('./pages/ImportData'));
+const SettingsPage = lazy(() => import('./pages/Settings'));
+const loadMotion = () => import('./lib/motionFeatures').then((r) => r.default);
 
 function RequireAuth({ children }) {
   const { user } = useAuth();
@@ -42,25 +55,38 @@ const TOAST_OPTIONS = {
 };
 
 export default function App() {
+  const location = useLocation();
   return (
-    <>
+    // reducedMotion="user": tôn trọng cài đặt "giảm chuyển động" của hệ điều hành
+    <MotionConfig reducedMotion="user">
+      <LazyMotion features={loadMotion} strict>
       <Toaster position="bottom-right" toastOptions={TOAST_OPTIONS} />
-      <Routes>
-        <Route path="/" element={<Landing />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/app" element={<RequireAuth><AppLayout /></RequireAuth>}>
-          <Route index element={<AppHome />} />
-          <Route path="outreach" element={<Outreach />} />
-          <Route path="members" element={<Members />} />
-          <Route path="members/:id" element={<MemberDetail />} />
-          <Route path="offers" element={<Offers />} />
-          <Route path="overview" element={<RequireAdmin><Overview /></RequireAdmin>} />
-          <Route path="import" element={<RequireAdmin><ImportData /></RequireAdmin>} />
-          <Route path="settings" element={<RequireAdmin><SettingsPage /></RequireAdmin>} />
-          <Route path="*" element={<NotFound />} />
-        </Route>
-        <Route path="*" element={<NotFound />} />
-      </Routes>
-    </>
+      {/* Kết quả dùng thử (trang chủ + Nhập liệu thủ công) giữ trong bộ nhớ khi chuyển giữa hai trang */}
+      <TrialProvider>
+        <ErrorBoundary resetKey={location.pathname}>
+          <Suspense fallback={<PageLoader full />}>
+            <Routes>
+              <Route path="/" element={<Start />} />
+              <Route path="/nhap-thu-cong" element={<TryForm />} />
+              <Route path="/gioi-thieu" element={<Landing />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/app" element={<RequireAuth><AppLayout /></RequireAuth>}>
+                <Route index element={<AppHome />} />
+                <Route path="outreach" element={<Outreach />} />
+                <Route path="members" element={<Members />} />
+                <Route path="members/:id" element={<MemberDetail />} />
+                <Route path="offers" element={<Offers />} />
+                <Route path="overview" element={<RequireAdmin><Overview /></RequireAdmin>} />
+                <Route path="import" element={<RequireAdmin><ImportData /></RequireAdmin>} />
+                <Route path="settings" element={<RequireAdmin><SettingsPage /></RequireAdmin>} />
+                <Route path="*" element={<NotFound />} />
+              </Route>
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
+        </ErrorBoundary>
+      </TrialProvider>
+      </LazyMotion>
+    </MotionConfig>
   );
 }

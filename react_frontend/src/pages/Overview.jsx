@@ -1,14 +1,17 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Upload } from 'lucide-react';
+import { buttonVariants } from '@/components/ui/button';
 import { usePrefs } from '../lib/prefs';
 import { useApi } from '../lib/useApi';
 import { onRowLinkClick } from '../lib/rowLink';
 import { currencyOf, fmtInt, fmtMoney, fmtPct } from '../lib/format';
 import { levelOf, mainReasonText, OUTREACH, scoreOf } from '../lib/risk';
 import {
-  Card, EmptyState, ErrorState, KpiTile, PageHeader, RiskBadge, RiskScore, Skeleton,
+  Card, EmptyState, ErrorState, KpiRow, KpiTile, PageHeader, RiskBadge, RiskScore, Skeleton,
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '../ui';
 import RecalcMarketButton from './RecalcMarketButton';
+import { Legend, LevelDonut, ScoreHistogram, StackBar } from './overview/charts';
 
 const LEVELS = [
   { key: 'high', db: 'Cao' },
@@ -16,27 +19,12 @@ const LEVELS = [
   { key: 'healthy', db: 'Thấp' },
 ];
 
-function DistBar({ parts }) {
-  const total = parts.reduce((s, p) => s + p.value, 0);
+/** Ô số liệu nhỏ trong thẻ "Hiệu quả giữ chân" */
+function Stat({ label, value }) {
   return (
-    <div className="dist-bar" role="img" aria-label={parts.map((p) => `${p.label}: ${p.value}`).join(', ')}>
-      {total > 0 && parts.filter((p) => p.value > 0).map((p) => (
-        <span key={p.key} className={`dist-seg seg-${p.key}`} style={{ width: `${(p.value / total) * 100}%` }} />
-      ))}
-    </div>
-  );
-}
-
-function Legend({ parts, lang }) {
-  return (
-    <div className="legend">
-      {parts.map((p) => (
-        <div key={p.key} className="legend-item">
-          <span className={`legend-swatch seg-${p.key}`} aria-hidden />
-          {p.label}
-          <span className="legend-value num">{fmtInt(p.value, lang)}</span>
-        </div>
-      ))}
+    <div className="rounded-lg border border-border bg-surface-2 px-4 py-3">
+      <div className="text-xs font-medium text-muted">{label}</div>
+      <div className="tabular mt-0.5 text-xl font-bold tracking-tight">{value}</div>
     </div>
   );
 }
@@ -46,9 +34,11 @@ export default function Overview() {
   const navigate = useNavigate();
   const summary = useApi('/customers/summary');
   const care = useApi('/customers/care', { region: market, levels: 'Cao', limit: 200 }, market);
+  // Danh sách đầy đủ của thị trường để vẽ phân bố điểm (chỉ Quản lý vào được trang này)
+  const list = useApi('/customers', { region: market }, market);
   const m = t(`market.${market}`);
   const s = summary.data?.[market];
-  const reload = () => { summary.reload(); care.reload(); };
+  const reload = () => { summary.reload(); care.reload(); list.reload(); };
 
   const header = (
     <PageHeader title={t('overview.title')} description={t('overview.lead', { m })}
@@ -63,7 +53,7 @@ export default function Overview() {
         {header}
         <Card>
           <EmptyState icon={Upload} title={t('overview.emptyTitle')} text={t('overview.emptyText')}
-            action={<Link to="/app/import" className="btn btn-primary">{t('nav.import')}</Link>} />
+            action={<Link to="/app/import" className={buttonVariants({ variant: 'primary' })}>{t('nav.import')}</Link>} />
         </Card>
       </>
     );
@@ -78,61 +68,76 @@ export default function Overview() {
   const highTotal = s ? s['Cao'] : 0;
   const contacted = s ? highTotal - s.highOutreach.none : 0;
   const topItems = (care.data?.items || []).filter((x) => (x.outreach?.status || 'none') === 'none').slice(0, 6);
+  const scores = (list.data || []).map((c) => scoreOf(c.prediction?.probability_percent)).filter((x) => x !== null);
   const currency = currencyOf(market);
+  const sk = <Skeleton width={60} height={28} />;
 
   return (
-    <div className="stack">
+    <div className="flex flex-col gap-5">
       {header}
 
-      <div className="kpi-row">
-        <KpiTile label={t('overview.kpiTracked')} value={s ? fmtInt(tracked, lang) : <Skeleton width={60} height={28} />}
+      <KpiRow cols={4}>
+        <KpiTile label={t('overview.kpiTracked')} value={s ? fmtInt(tracked, lang) : sk}
           sub={s?.pending ? t('overview.pendingNote', { n: s.pending }) : ' '} />
         {LEVELS.map((l) => (
-          <KpiTile key={l.key} tone={l.key} label={t(`level.${l.key}`)}
-            value={s ? fmtInt(s[l.db], lang) : <Skeleton width={60} height={28} />}
+          <KpiTile key={l.key} tone={l.key} label={t(`level.${l.key}`)} value={s ? fmtInt(s[l.db], lang) : sk}
             sub={s ? t('overview.ofTotal', { p: fmtPct(s[l.db], tracked, lang) }) : ' '} />
         ))}
-      </div>
+      </KpiRow>
 
-      <div className="grid-2">
+      <div className="grid gap-5 lg:grid-cols-2">
         <Card title={t('overview.distTitle')}>
           {s ? (
-            <>
-              <DistBar parts={levelParts} />
-              <Legend parts={levelParts} lang={lang} />
-              <p className="field-hint" style={{ marginTop: 12 }}>{t('level.scoreHint')}</p>
-            </>
-          ) : <Skeleton height={8} />}
+            <div className="grid items-center gap-6 sm:grid-cols-[190px_1fr]">
+              <LevelDonut parts={levelParts} total={tracked} label={t('overview.members')} />
+              <div className="flex flex-col gap-4">
+                <Legend parts={levelParts} total={tracked} />
+                <p className="text-xs text-muted">{t('level.scoreHint')}</p>
+              </div>
+            </div>
+          ) : <Skeleton height={160} />}
         </Card>
         <Card title={t('overview.progressTitle')}
-          actions={s && highTotal > 0 && <span className="num" style={{ fontWeight: 600 }}>{t('overview.coverage', { p: fmtPct(contacted, highTotal, lang) })}</span>}>
+          actions={s && highTotal > 0 && (
+            <span className="tabular rounded-full bg-primary-soft px-2.5 py-1 text-xs font-semibold text-primary-text">
+              {t('overview.coverage', { p: fmtPct(contacted, highTotal, lang) })}
+            </span>
+          )}>
           {s ? (
-            <>
-              <DistBar parts={outreachParts} />
-              <Legend parts={outreachParts} lang={lang} />
-              <p className="field-hint" style={{ marginTop: 12 }}>{t('overview.coverageHint', { a: fmtInt(contacted, lang), b: fmtInt(highTotal, lang) })}</p>
-            </>
-          ) : <Skeleton height={8} />}
+            <div className="flex flex-col gap-4">
+              <StackBar parts={outreachParts} />
+              <Legend parts={outreachParts} total={highTotal} />
+              <p className="text-xs text-muted">{t('overview.coverageHint', { a: fmtInt(contacted, lang), b: fmtInt(highTotal, lang) })}</p>
+            </div>
+          ) : <Skeleton height={160} />}
         </Card>
       </div>
 
-      <div className="grid-main">
+      <Card title={t('overview.histTitle')} description={t('overview.histDesc')}>
+        {list.data ? <ScoreHistogram scores={scores} /> : <Skeleton height={224} />}
+      </Card>
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Card title={t('overview.topTitle')} padded={false}
-          actions={<Link to="/app/outreach" className="btn btn-ghost btn-sm">{t('overview.openOutreach')} <ArrowRight size={14} aria-hidden /></Link>}>
-          {care.error && <div className="card-body"><ErrorState message={care.error} onRetry={care.reload} /></div>}
-          {!care.error && !care.data && <div className="card-body"><Skeleton height={14} /></div>}
+          actions={(
+            <Link to="/app/outreach" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+              {t('overview.openOutreach')} <ArrowRight size={14} aria-hidden />
+            </Link>
+          )}>
+          {care.error && <div className="p-5"><ErrorState message={care.error} onRetry={care.reload} /></div>}
+          {!care.error && !care.data && <div className="p-5"><Skeleton height={14} /></div>}
           {care.data && topItems.length === 0 && <EmptyState title={t('overview.topEmpty')} />}
           {topItems.length > 0 && (
-            <ul className="list">
+            <ul className="divide-y divide-border">
               {topItems.map((it) => {
                 const level = levelOf(it.risk_level);
                 return (
                   // Cả dòng bấm được; tên là link thật để Tab tới được và Ctrl+click mở tab mới
-                  <li key={it._id} className="list-item is-link" style={{ cursor: 'pointer' }}
+                  <li key={it._id} className="flex cursor-pointer items-center gap-3 px-5 py-3 transition-colors hover:bg-surface-2"
                     onClick={() => navigate(`/app/members/${it._id}`, { state: { from: '/app/overview', fromKey: 'nav.overview' } })}>
-                    <div className="list-main">
-                      <a href={`/app/members/${it._id}`} className="cell-name" onClick={onRowLinkClick}>{it.fullName}</a>
-                      <div className="cell-sub">{mainReasonText({ factor: it.topFactor, legacy: it.mainReason }, market, t, lang)}</div>
+                    <div className="min-w-0 flex-1">
+                      <a href={`/app/members/${it._id}`} className="font-semibold hover:underline" onClick={onRowLinkClick}>{it.fullName}</a>
+                      <div className="truncate text-xs text-subtle">{mainReasonText({ factor: it.topFactor, legacy: it.mainReason }, market, t, lang)}</div>
                     </div>
                     <RiskBadge level={level} size="sm" />
                     <RiskScore score={scoreOf(it.probability_percent)} level={level} />
@@ -143,36 +148,42 @@ export default function Overview() {
           )}
         </Card>
 
-        <div className="stack">
+        <div className="flex flex-col gap-5">
           <Card title={t('overview.resultTitle')}>
             {s ? (
-              <div className="stack" style={{ gap: 16 }}>
-                <div><div className="stat-label">{t('overview.renewed')}</div><div className="stat-value num">{fmtInt(s.renewed30d, lang)}</div></div>
-                <div><div className="stat-label">{t('overview.offersIssued')}</div><div className="stat-value num">{fmtInt(s.offers30d.count, lang)}</div></div>
-                <div><div className="stat-label">{t('overview.offersCost')}</div><div className="stat-value num">{fmtMoney(s.offers30d.cost, currency, lang)}</div></div>
+              <div className="grid gap-3">
+                <Stat label={t('overview.renewed')} value={fmtInt(s.renewed30d, lang)} />
+                <div className="grid grid-cols-2 gap-3">
+                  <Stat label={t('overview.offersIssued')} value={fmtInt(s.offers30d.count, lang)} />
+                  <Stat label={t('overview.offersCost')} value={fmtMoney(s.offers30d.cost, currency, lang)} />
+                </div>
               </div>
             ) : <Skeleton height={14} />}
           </Card>
 
           {summary.data && (
             <Card title={t('overview.compareTitle')} padded={false}>
-              <div className="table-wrap"><table className="table">
-                <thead>
-                  <tr><th>{t('market.label')}</th><th className="is-num">{t('overview.members')}</th><th className="is-num">{t('overview.share')}</th></tr>
-                </thead>
-                <tbody>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t('market.label')}</TableHead>
+                    <TableHead className="text-right">{t('overview.members')}</TableHead>
+                    <TableHead className="text-right">{t('overview.share')}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {['vn', 'global'].map((k) => {
                     const x = summary.data[k];
                     return (
-                      <tr key={k}>
-                        <td>{t(`market.${k}`)}</td>
-                        <td className="is-num num">{fmtInt(x.total, lang)}</td>
-                        <td className="is-num num">{fmtPct(x['Cao'], x.total, lang)}</td>
-                      </tr>
+                      <TableRow key={k} data-state={k === market ? 'selected' : undefined}>
+                        <TableCell className="font-medium">{t(`market.${k}`)}</TableCell>
+                        <TableCell className="tabular text-right">{fmtInt(x.total, lang)}</TableCell>
+                        <TableCell className="tabular text-right">{fmtPct(x['Cao'], x.total, lang)}</TableCell>
+                      </TableRow>
                     );
                   })}
-                </tbody>
-              </table></div>
+                </TableBody>
+              </Table>
             </Card>
           )}
         </div>
