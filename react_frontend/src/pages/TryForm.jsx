@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, m } from 'motion/react';
 import {
-  Activity, AlertTriangle, ArrowLeft, ArrowRight, Check, ClipboardCheck, FileText, Gauge, Lightbulb, RotateCcw, UserRound,
+  Activity, AlertTriangle, ArrowLeft, ArrowRight, Check, ClipboardCheck, FileText, Gauge, Lightbulb, RotateCcw, UserPlus, UserRound,
 } from 'lucide-react';
 import { api, errorText } from '../lib/api';
 import { usePrefs } from '../lib/prefs';
@@ -11,15 +11,20 @@ import { toTrialRow, TRIAL_FEATURES, useTrial } from '../lib/trial';
 import { levelSolid, levelSoft, levelText } from '../lib/levelStyle';
 import { cn } from '../lib/utils';
 import Logo from '../layout/Logo';
-import { Button, ErrorState, Input, RiskBadge, ScoreTicks, Segmented, ThemeToggle } from '../ui';
+import { Button, ErrorState, Input, PageHeader, RiskBadge, ScoreTicks, Segmented, ThemeToggle } from '../ui';
+import MemberForm from './MemberForm';
 
 /**
- * TRANG NHẬP LIỆU THỦ CÔNG (/nhap-thu-cong) — công khai, không cần đăng nhập.
+ * MÀN DỰ BÁO MỘT HỘI VIÊN. Dùng ở hai nơi:
+ * - /du-bao: công khai, không cần đăng nhập (đường cũ /nhap-thu-cong tự chuyển sang). Kết quả được thêm vào bảng
+ *   ở trang chủ (lib/trial.jsx) để xuất file Excel cùng các dòng khác.
+ * - /app/du-bao (inApp): mục Dự báo trong app cho Admin và nhân viên, dự báo cả người chưa là hội viên.
+ *   Không lưu gì cho tới khi bấm "Lưu thành hội viên" (mở form thêm hội viên đã điền sẵn).
  * Nhập họ tên, mã hội viên (không bắt buộc) và đúng 7 cột của mô hình theo 4 bước
- * (thông tin cơ bản, hợp đồng, thói quen tập, kiểm tra), rồi bấm Đánh giá.
- * Thị trường (Việt Nam / Quốc tế) chọn ở trang chủ, trang này không có ô chọn riêng.
- * Chỉ gọi POST /api/predict, không lưu gì vào cơ sở dữ liệu. Kết quả được thêm vào bảng ở trang chủ (lib/trial.jsx)
- * để xuất CSV cùng các dòng khác.
+ * (thông tin cơ bản, hợp đồng, thói quen tập, kiểm tra), rồi bấm Dự báo.
+ * Bước đang mở nằm trên URL (?buoc=2) để nút Quay lại của trình duyệt lùi đúng một bước.
+ * Thị trường lấy theo lựa chọn đang dùng (trang chủ hoặc thanh trên cùng của app).
+ * Chỉ gọi POST /api/predict, không lưu gì vào cơ sở dữ liệu.
  */
 
 // Họ tên + mã hội viên (không bắt buộc) và đúng 7 cột của mô hình (lib/trial.jsx TRIAL_FEATURES)
@@ -103,6 +108,11 @@ function Result({ data }) {
             {row.score}<span className="text-2xl font-bold">%</span>
           </div>
           <div className="mt-3"><RiskBadge level={level} /></div>
+          {/* Kết luận bằng lời: "rời bỏ hay ở lại" (góp ý buổi demo 1, B1-04) */}
+          <p className={cn('mt-3 text-base font-semibold', levelText(level))}>
+            <span className="text-xs font-medium text-muted">{t('level.verdictLabel')}: </span>{t(`level.verdict.${level}`)}
+          </p>
+          <p className="mt-0.5 text-xs text-muted">{t('level.verdictNote')}</p>
           <div className="relative mt-4 h-2 rounded-full bg-surface-3">
             <m.div className={cn('h-full rounded-full', levelSolid(level))} initial={{ width: 0 }} animate={{ width: `${row.score}%` }} transition={{ duration: 0.8, ease: [0.23, 1, 0.32, 1] }} />
             {[50, 70].map((v) => <span key={v} className="absolute -bottom-0.5 -top-0.5 w-0.5 bg-surface" style={{ left: `${v}%` }} aria-hidden />)}
@@ -142,20 +152,35 @@ function Result({ data }) {
   );
 }
 
-export default function TryForm() {
-  const { t, lang, market } = usePrefs();   // ngôn ngữ đi theo thị trường (lib/prefs.jsx)
+const clampStep = (raw) => {
+  const n = parseInt(raw, 10);
+  return Number.isFinite(n) ? Math.min(Math.max(n - 1, 0), STEPS.length - 1) : 0;
+};
+
+export default function TryForm({ inApp = false }) {
+  const { t, lang, market } = usePrefs();
   const { add, nextKey } = useTrial();
   const navigate = useNavigate();
-  const [step, setStep] = useState(0);
+  const location = useLocation();
+  const [params, setParams] = useSearchParams();
+  const urlStep = clampStep(params.get('buoc'));
+  /**
+   * Đổi bước: tiến (Tiếp tục) thì thêm vào lịch sử trình duyệt và đánh dấu wzBack; còn lại thay chỗ và bỏ dấu,
+   * vì mục lịch sử phía trước lúc đó không còn chắc là bước liền trước.
+   */
+  const setStep = (i, { push = false } = {}) => {
+    const nextParams = new URLSearchParams(params);
+    if (i > 0) nextParams.set('buoc', String(i + 1)); else nextParams.delete('buoc');
+    setParams(nextParams, { replace: !push, state: push ? { wzBack: true } : { ...location.state, wzBack: false } });
+    window.scrollTo({ top: 0 });
+  };
+  const [saving, setSaving] = useState(false);
   const [values, setValues] = useState(() => ({ ...emptyValues(), memberId: '' }));
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState('');
   const [result, setResult] = useState(null);
 
-  const total = STEPS.length;
-  const current = STEPS[step];
-  const isLast = step === total - 1;
 
   const set = (name) => (e) => {
     const v = e && e.target ? e.target.value : e;
@@ -170,21 +195,32 @@ export default function TryForm() {
     return Object.fromEntries(Object.entries(all).filter(([k]) => fields.includes(k)));
   };
 
+  // Mở thẳng ?buoc=3 (tải lại trang, dán link) khi các bước trước chưa nhập: hiện ngay bước đầu tiên còn thiếu,
+  // rồi sửa URL cho khớp
+  const firstInvalid = STEPS.slice(0, urlStep).findIndex((s) => Object.keys(stepErrors(s.fields)).length > 0);
+  const step = firstInvalid >= 0 ? firstInvalid : urlStep;
+  useEffect(() => {
+    if (firstInvalid >= 0) setStep(firstInvalid);
+  });
+
+  const total = STEPS.length;
+  const current = STEPS[step];
+  const isLast = step === total - 1;
+
   const next = () => {
     const errs = stepErrors(current.fields);
     setErrors(errs);
     if (Object.keys(errs).length) return;
-    setStep((s) => Math.min(s + 1, total - 1));
-    window.scrollTo({ top: 0 });
+    setStep(Math.min(step + 1, total - 1), { push: true });
   };
   // Bấm vào bước đã qua ở danh sách bên trái để quay lại sửa
   const go = (i) => {
-    if (i < step) { setStep(i); window.scrollTo({ top: 0 }); }
+    if (i < step) setStep(i);
   };
   const prev = () => {
-    if (step === 0) { navigate('/'); return; }
-    setStep((s) => s - 1);
-    window.scrollTo({ top: 0 });
+    if (step === 0) { if (!inApp) navigate('/'); return; }
+    // Bước này được mở bằng nút Tiếp tục: lùi lịch sử để nút Quay lại của trình duyệt không bị lặp bước
+    if (location.state?.wzBack) navigate(-1); else setStep(step - 1);
   };
 
   const assess = async () => {
@@ -201,9 +237,11 @@ export default function TryForm() {
     try {
       const res = await api.post('/predict', { ...features, region: market, lang });
       setResult(res.data);
-      add(market, [toTrialRow(nextKey(), {
-        ...res.data, fullName: values.fullName.trim(), memberId: values.memberId.trim(), input: features,
-      })]);
+      if (!inApp) {
+        add(market, [toTrialRow(nextKey(), {
+          ...res.data, fullName: values.fullName.trim(), memberId: values.memberId.trim(), input: features,
+        })]);
+      }
     } catch (err) {
       setServerError(errorText(err, t));
     } finally {
@@ -216,7 +254,6 @@ export default function TryForm() {
     setErrors({});
     setResult(null);
     setStep(0);
-    window.scrollTo({ top: 0 });
   };
 
   const numInput = (name, suffix) => (
@@ -234,6 +271,127 @@ export default function TryForm() {
     [t('wizard.f.Avg_class_frequency_total'), `${values.Avg_class_frequency_total} ${t('field.unitPerWeek')}`],
     [t('wizard.f.Avg_class_frequency_current_month'), `${values.Avg_class_frequency_current_month} ${t('field.unitPerWeek')}`],
   ];
+
+  const card = () => (
+      <AnimatePresence mode="wait" initial={false}>
+        <m.section key={current.key} aria-labelledby="wz-card-title"
+          initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }}
+          transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
+          className="rounded-xl border border-border bg-surface shadow-card">
+          <div className="flex items-start gap-3.5 border-b border-border px-6 py-5">
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary-text"><current.Icon size={19} aria-hidden /></span>
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight" id="wz-card-title">{t(`wizard.${current.key}`)}</h2>
+              <p className="text-sm text-muted">{t(`wizard.intro${step + 1}`)}</p>
+            </div>
+          </div>
+          <div className="px-6 py-1">
+            {current.key === 'basic' && (
+              <>
+                <Row label={t('field.fullName')} htmlFor="w-fullName" optional>
+                  <Input id="w-fullName" className="w-full sm:w-[260px]" value={values.fullName} onChange={set('fullName')} autoComplete="off" />
+                </Row>
+                <Row label={t('wizard.memberId')} htmlFor="w-memberId" optional>
+                  <Input id="w-memberId" className="w-full sm:w-[260px]" value={values.memberId} onChange={set('memberId')} autoComplete="off" />
+                </Row>
+                <Row label={t('wizard.f.Age')} htmlFor="w-Age" error={errors.Age}>{numInput('Age', t('field.unitYears'))}</Row>
+              </>
+            )}
+
+            {current.key === 'contract' && (
+              <>
+                <Row label={t('wizard.f.Contract_period')} error={errors.Contract_period}>
+                  <Segmented label={t('wizard.f.Contract_period')} value={Number(values.Contract_period) || ''} onChange={set('Contract_period')}
+                    options={PLANS[market].map((p) => ({ value: p, label: t('common.months', { n: p }) }))} className="sm:self-end" />
+                </Row>
+                <Row label={t('wizard.f.Month_to_end_contract')} htmlFor="w-Month_to_end_contract" error={errors.Month_to_end_contract}>
+                  {numInput('Month_to_end_contract', t('field.unitMonths'))}
+                </Row>
+                <Row label={t('wizard.f.Lifetime')} htmlFor="w-Lifetime" error={errors.Lifetime}>{numInput('Lifetime', t('field.unitMonths'))}</Row>
+              </>
+            )}
+
+            {current.key === 'habits' && (
+              <>
+                <Row label={t('wizard.f.Group_visits')} hint={t('field.groupHint')} error={errors.Group_visits}>
+                  <Segmented label={t('wizard.f.Group_visits')} value={values.Group_visits} onChange={set('Group_visits')}
+                    options={[{ value: 1, label: t('field.groupYes') }, { value: 0, label: t('field.groupNo') }]} className="sm:self-end" />
+                </Row>
+                <Row label={t('wizard.f.Avg_class_frequency_total')} hint={t('field.freqHint')} htmlFor="w-Avg_class_frequency_total"
+                  error={errors.Avg_class_frequency_total}>
+                  {numInput('Avg_class_frequency_total', t('field.unitPerWeek'))}
+                </Row>
+                <Row label={t('wizard.f.Avg_class_frequency_current_month')} hint={t('field.freqHint')} htmlFor="w-Avg_class_frequency_current_month"
+                  error={errors.Avg_class_frequency_current_month}>
+                  {numInput('Avg_class_frequency_current_month', t('field.unitPerWeek'))}
+                </Row>
+              </>
+            )}
+
+            {current.key === 'review' && (
+              <dl className="py-2">
+                {review.map(([k, v]) => (
+                  <div key={k} className="flex items-baseline justify-between gap-4 border-b border-border py-3 last:border-b-0">
+                    <dt className="text-[13px] text-muted">{k}</dt>
+                    <dd className="tabular whitespace-nowrap text-right text-sm font-semibold">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </div>
+        </m.section>
+      </AnimatePresence>
+  );
+
+  const actions = (
+    <>
+      <Button size="lg" icon={ArrowLeft} onClick={prev} className="mr-auto" disabled={inApp && step === 0}>{t('wizard.prev')}</Button>
+      {!isLast && <Button size="lg" variant="primary" iconRight={ArrowRight} onClick={next}>{t('wizard.next')}</Button>}
+      {isLast && !result && <Button size="lg" variant="primary" icon={Gauge} loading={busy} onClick={assess}>{t('wizard.assess')}</Button>}
+      {isLast && result && inApp && <Button size="lg" icon={UserPlus} onClick={() => setSaving(true)}>{t('wizard.saveMember')}</Button>}
+      {isLast && result && <Button size="lg" variant={inApp ? 'secondary' : 'primary'} icon={RotateCcw} onClick={restart}>{t('wizard.again')}</Button>}
+    </>
+  );
+
+  const body = (
+    <>
+      <aside className={inApp ? 'lg:sticky lg:top-20' : 'lg:sticky lg:top-28'}>
+        {!inApp && <h1 className="mb-1 text-2xl font-bold tracking-tight">{t('wizard.title')}</h1>}
+        <p className="tabular mb-6 text-sm text-muted">{t('wizard.step', { n: step + 1, total })}</p>
+        <div className="max-lg:hidden"><Stepper step={step} onGo={go} /></div>
+      </aside>
+      <div className="flex min-w-0 flex-col gap-5">
+        {card()}
+        {isLast && serverError && <ErrorState message={serverError} />}
+        {isLast && result && (
+          <>
+            <Result data={result} />
+            {!inApp && (
+              <p className="text-center text-sm text-muted">
+                {t('wizard.added')}{' '}
+                <Link to="/#ket-qua" className="font-medium text-primary-text underline-offset-2 hover:underline">{t('wizard.viewAll')}</Link>
+              </p>
+            )}
+          </>
+        )}
+        {inApp && <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">{actions}</div>}
+      </div>
+    </>
+  );
+
+  if (inApp) {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader title={t('wizard.title')} description={t('wizard.appLead')} />
+        <div className="grid items-start gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">{body}</div>
+        {saving && (
+          <MemberForm open onClose={() => setSaving(false)}
+            initial={Object.fromEntries(Object.entries(values).filter(([k]) => k !== 'memberId'))}
+            onSaved={(c) => { if (c?._id) navigate(`/app/members/${c._id}`, { state: { from: location.pathname + location.search, fromKey: 'nav.predict' } }); }} />
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -259,101 +417,12 @@ export default function TryForm() {
       </header>
 
       <main className="mx-auto grid w-full max-w-6xl flex-1 items-start gap-8 px-6 pb-32 pt-10 lg:grid-cols-[240px_minmax(0,1fr)]">
-        <aside className="lg:sticky lg:top-28">
-          <h1 className="mb-1 text-2xl font-bold tracking-tight">{t('wizard.title')}</h1>
-          <p className="tabular mb-6 text-sm text-muted">{t('wizard.step', { n: step + 1, total })}</p>
-          <div className="max-lg:hidden"><Stepper step={step} onGo={go} /></div>
-        </aside>
-
-        <div className="flex min-w-0 flex-col gap-5">
-          <AnimatePresence mode="wait" initial={false}>
-            <m.section key={current.key} aria-labelledby="wz-card-title"
-              initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }}
-              transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
-              className="rounded-xl border border-border bg-surface shadow-card">
-              <div className="flex items-start gap-3.5 border-b border-border px-6 py-5">
-                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary-text"><current.Icon size={19} aria-hidden /></span>
-                <div>
-                  <h2 className="text-lg font-semibold tracking-tight" id="wz-card-title">{t(`wizard.${current.key}`)}</h2>
-                  <p className="text-sm text-muted">{t(`wizard.intro${step + 1}`)}</p>
-                </div>
-              </div>
-              <div className="px-6 py-1">
-                {current.key === 'basic' && (
-                  <>
-                    <Row label={t('field.fullName')} htmlFor="w-fullName" optional>
-                      <Input id="w-fullName" className="w-full sm:w-[260px]" value={values.fullName} onChange={set('fullName')} autoComplete="off" />
-                    </Row>
-                    <Row label={t('wizard.memberId')} htmlFor="w-memberId" optional>
-                      <Input id="w-memberId" className="w-full sm:w-[260px]" value={values.memberId} onChange={set('memberId')} autoComplete="off" />
-                    </Row>
-                    <Row label={t('wizard.f.Age')} htmlFor="w-Age" error={errors.Age}>{numInput('Age', t('field.unitYears'))}</Row>
-                  </>
-                )}
-
-                {current.key === 'contract' && (
-                  <>
-                    <Row label={t('wizard.f.Contract_period')} error={errors.Contract_period}>
-                      <Segmented label={t('wizard.f.Contract_period')} value={Number(values.Contract_period) || ''} onChange={set('Contract_period')}
-                        options={PLANS[market].map((p) => ({ value: p, label: t('common.months', { n: p }) }))} className="sm:self-end" />
-                    </Row>
-                    <Row label={t('wizard.f.Month_to_end_contract')} htmlFor="w-Month_to_end_contract" error={errors.Month_to_end_contract}>
-                      {numInput('Month_to_end_contract', t('field.unitMonths'))}
-                    </Row>
-                    <Row label={t('wizard.f.Lifetime')} htmlFor="w-Lifetime" error={errors.Lifetime}>{numInput('Lifetime', t('field.unitMonths'))}</Row>
-                  </>
-                )}
-
-                {current.key === 'habits' && (
-                  <>
-                    <Row label={t('wizard.f.Group_visits')} hint={t('field.groupHint')} error={errors.Group_visits}>
-                      <Segmented label={t('wizard.f.Group_visits')} value={values.Group_visits} onChange={set('Group_visits')}
-                        options={[{ value: 1, label: t('field.groupYes') }, { value: 0, label: t('field.groupNo') }]} className="sm:self-end" />
-                    </Row>
-                    <Row label={t('wizard.f.Avg_class_frequency_total')} hint={t('field.freqHint')} htmlFor="w-Avg_class_frequency_total"
-                      error={errors.Avg_class_frequency_total}>
-                      {numInput('Avg_class_frequency_total', t('field.unitPerWeek'))}
-                    </Row>
-                    <Row label={t('wizard.f.Avg_class_frequency_current_month')} hint={t('field.freqHint')} htmlFor="w-Avg_class_frequency_current_month"
-                      error={errors.Avg_class_frequency_current_month}>
-                      {numInput('Avg_class_frequency_current_month', t('field.unitPerWeek'))}
-                    </Row>
-                  </>
-                )}
-
-                {current.key === 'review' && (
-                  <dl className="py-2">
-                    {review.map(([k, v]) => (
-                      <div key={k} className="flex items-baseline justify-between gap-4 border-b border-border py-3 last:border-b-0">
-                        <dt className="text-[13px] text-muted">{k}</dt>
-                        <dd className="tabular whitespace-nowrap text-right text-sm font-semibold">{v}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-              </div>
-            </m.section>
-          </AnimatePresence>
-
-          {isLast && serverError && <ErrorState message={serverError} />}
-          {isLast && result && (
-            <>
-              <Result data={result} />
-              <p className="text-center text-sm text-muted">
-                {t('wizard.added')}{' '}
-                <Link to="/#ket-qua" className="font-medium text-primary-text underline-offset-2 hover:underline">{t('wizard.viewAll')}</Link>
-              </p>
-            </>
-          )}
-        </div>
+        {body}
       </main>
 
       <footer className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface">
         <div className="mx-auto flex max-w-6xl items-center justify-end gap-3 px-6 py-3.5 lg:pl-[calc(240px+3.5rem)]">
-          <Button size="lg" icon={ArrowLeft} onClick={prev} className="mr-auto">{t('wizard.prev')}</Button>
-          {!isLast && <Button size="lg" variant="primary" iconRight={ArrowRight} onClick={next}>{t('wizard.next')}</Button>}
-          {isLast && !result && <Button size="lg" variant="primary" icon={Gauge} loading={busy} onClick={assess}>{t('wizard.assess')}</Button>}
-          {isLast && result && <Button size="lg" variant="primary" icon={RotateCcw} onClick={restart}>{t('wizard.again')}</Button>}
+          {actions}
         </div>
       </footer>
     </div>

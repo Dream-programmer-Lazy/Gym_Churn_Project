@@ -10,6 +10,7 @@ const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
+const Customer = require('../models/Customer');
 const { verifyToken, requireAdmin, signToken, STAFF_ROLES } = require('../middleware/auth');
 const loginLimit = require('../middleware/loginLimit');
 
@@ -126,6 +127,8 @@ router.delete('/users/:id', verifyToken, requireAdmin, async (req, res) => {
         if (!/^[0-9a-f]{24}$/i.test(req.params.id)) return res.status(404).json({ error: 'Không tìm thấy tài khoản.' });
         const deleted = await User.findByIdAndDelete(req.params.id);
         if (!deleted) return res.status(404).json({ error: 'Không tìm thấy tài khoản.' });
+        // Hội viên người này đang phụ trách trở về "chưa giao" để quản lý giao lại
+        await Customer.updateMany({ assignedTo: deleted._id }, { $set: { assignedTo: null } });
         res.status(200).json({ message: 'Đã xóa tài khoản.' });
     } catch (error) {
         console.error('Lỗi xóa tài khoản:', error);

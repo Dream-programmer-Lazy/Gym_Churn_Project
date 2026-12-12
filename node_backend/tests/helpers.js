@@ -12,6 +12,7 @@ process.env.FLASK_URL = process.env.TEST_FLASK_URL || 'http://127.0.0.1:5000';
 // Flask ở máy bật AI_API_KEY thì đặt cùng khóa vào TEST_AI_API_KEY khi chạy test (không đọc từ .env)
 process.env.AI_API_KEY = process.env.TEST_AI_API_KEY || '';
 process.env.CORS_ORIGIN = '';
+process.env.AUTO_RESCORE = 'off';   // test không tự chấm lại theo phiên bản (utils/rescore.js; mặc định đã tắt, ghi rõ cho chắc)
 
 const mongoose = require('mongoose');
 

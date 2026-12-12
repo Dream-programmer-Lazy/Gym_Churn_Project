@@ -70,7 +70,7 @@ MIN_IMPACT = 0.15   # log-odds: yếu tố ảnh hưởng nhỏ hơn mức này 
 # ---------------------------------------------------------------------------
 # CÂU CHỮ HAI NGÔN NGỮ
 # ---------------------------------------------------------------------------
-REGION_LABEL = {'vn': {'vi': 'Việt Nam', 'en': 'Vietnam'}, 'global': {'vi': 'Quốc tế', 'en': 'International'}}
+REGION_LABEL = {'vn': {'vi': 'Việt Nam', 'en': 'Vietnam'}, 'global': {'vi': 'Mỹ', 'en': 'US'}}  # bộ dữ liệu Kaggle gym_churn_us (chuỗi phòng tập Model Fitness)
 
 FIELD_LABEL = {
     'Lifetime':                     {'vi': 'Thời gian đã là hội viên', 'en': 'Months as a member'},

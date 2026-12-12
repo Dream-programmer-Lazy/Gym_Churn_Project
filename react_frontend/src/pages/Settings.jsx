@@ -5,43 +5,21 @@ import { api, errorText } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { usePrefs } from '../lib/prefs';
 import { useApi } from '../lib/useApi';
-import { fmtDate, fmtInt, initials } from '../lib/format';
-import { parseMoney } from '../lib/member';
+import { fmtDate, initials } from '../lib/format';
 import {
   Avatar, Button, Card, ConfirmDialog, Dialog, ErrorState, Field, IconButton, Input, PageHeader, Segmented, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableSkeleton, Tag,
 } from '../ui';
 
-function BudgetRow({ region }) {
+/** Phiên bản đánh giá đang dùng (chỉ xem): ngày huấn luyện, lấy qua API cần đăng nhập /settings/model-versions */
+function VersionRow({ region, versions }) {
   const { t, lang } = usePrefs();
-  const s = useApi('/settings', { region }, region);
-  const [value, setValue] = useState(null);
-  const [saving, setSaving] = useState(false);
-  // Hiện số có dấu phân cách hàng nghìn cho dễ đọc; parseMoney bỏ dấu khi lưu
-  const shown = value ?? (s.data ? fmtInt(s.data.staffMonthlyBudget, region === 'vn' ? 'vi' : 'en') : '');
-
-  const save = async () => {
-    const n = parseMoney(shown || '0');
-    setSaving(true);
-    try {
-      const res = await api.put('/settings', { region, staffMonthlyBudget: Number.isFinite(n) ? n : 0 });
-      s.setData(res.data.setting);
-      setValue(null);
-      toast.success(t('settings.budgetSaved'));
-    } catch (err) {
-      if (!err.sessionExpired) toast.error(errorText(err, t));
-    } finally {
-      setSaving(false);
-    }
-  };
-
+  const version = versions.data?.[region];
   return (
-    <div className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-surface-2 px-4 py-3.5">
-      <Field label={t(`market.${region}`)} htmlFor={`budget-${region}`}
-        hint={s.data?.updatedAt ? `${fmtDate(s.data.updatedAt, lang)}${s.data.updatedBy ? ` · ${s.data.updatedBy}` : ''}` : undefined}>
-        <Input id={`budget-${region}`} inputMode="numeric" value={shown} onChange={(e) => setValue(e.target.value)}
-          suffix={region === 'vn' ? 'VND' : 'USD'} className="w-60" disabled={!s.data} />
-      </Field>
-      <Button onClick={save} loading={saving} disabled={value === null}>{t('common.save')}</Button>
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface-2 px-4 py-3.5 text-sm">
+      <span className="font-medium">{t(`market.${region}`)}</span>
+      <span className="tabular text-muted">
+        {version ? t('settings.versionDate', { d: fmtDate(version, lang) }) : versions.error || versions.data ? t('common.loadError') : t('common.loading')}
+      </span>
     </div>
   );
 }
@@ -98,6 +76,7 @@ export default function SettingsPage() {
   const { t, lang } = usePrefs();
   const { user } = useAuth();
   const users = useApi('/auth/users');
+  const versions = useApi('/settings/model-versions');
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -120,10 +99,10 @@ export default function SettingsPage() {
     <div className="flex flex-col gap-5">
       <PageHeader className="mb-1" title={t('nav.settings')} description={t('settings.lead')} />
 
-      <Card title={t('settings.budgetTitle')} description={t('settings.budgetText')}>
+      <Card title={t('settings.versionTitle')} description={t('settings.versionText')}>
         <div className="grid gap-3 xl:grid-cols-2">
-          <BudgetRow region="vn" />
-          <BudgetRow region="global" />
+          <VersionRow region="vn" versions={versions} />
+          <VersionRow region="global" versions={versions} />
         </div>
       </Card>
 

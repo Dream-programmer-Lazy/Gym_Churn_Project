@@ -62,8 +62,8 @@ router.post('/csv', uploadCsv, async (req, res) => {
         }
         if (rows.length > MAX_PUBLIC_ROWS) {
             throw new AiError(413, en
-                ? `The free trial accepts up to ${MAX_PUBLIC_ROWS} rows (this file has ${rows.length}).`
-                : `Chế độ dùng thử tối đa ${MAX_PUBLIC_ROWS} dòng (file có ${rows.length} dòng).`);
+                ? `Public forecasts accept up to ${MAX_PUBLIC_ROWS} rows (this file has ${rows.length}).`
+                : `Dự báo công khai nhận tối đa ${MAX_PUBLIC_ROWS} dòng (file có ${rows.length} dòng).`);
         }
 
         const featureRows = rows.map(pickFeatures);

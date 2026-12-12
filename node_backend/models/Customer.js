@@ -50,6 +50,10 @@ const customerSchema = new mongoose.Schema({
     fullName: { type: String, required: true },
     actualPhoneNumber: { type: String },
 
+    // --- NHÂN VIÊN PHỤ TRÁCH (tài khoản Staff). null = chưa giao. Staff chỉ thấy hội viên của mình. ---
+    // Không khai báo index mới để Mongoose không tự tạo index trên Atlas khi khởi động.
+    assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+
     // --- THỊ TRƯỜNG (quyết định dùng vn_model.pkl hay global_model.pkl) ---
     region: { type: String, enum: ['vn', 'global'], default: 'vn' },
 

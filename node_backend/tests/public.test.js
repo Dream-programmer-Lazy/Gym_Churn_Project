@@ -19,7 +19,7 @@ test('PUB-01: /api/predict/csv không cần token (thiếu file -> 400 kèm câu
 });
 
 test('PUB-02: các API nội bộ vẫn chặn người chưa đăng nhập', async () => {
-    for (const path of ['/api/customers', '/api/offers', '/api/settings']) {
+    for (const path of ['/api/customers', '/api/settings/model-versions']) {
         const r = await call(srv.url, 'GET', path);
         assert.equal(r.status, 401, path);
     }

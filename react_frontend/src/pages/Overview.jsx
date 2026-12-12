@@ -4,13 +4,12 @@ import { buttonVariants } from '@/components/ui/button';
 import { usePrefs } from '../lib/prefs';
 import { useApi } from '../lib/useApi';
 import { onRowLinkClick } from '../lib/rowLink';
-import { currencyOf, fmtInt, fmtMoney, fmtPct } from '../lib/format';
+import { fmtInt, fmtPct } from '../lib/format';
 import { levelOf, mainReasonText, OUTREACH, scoreOf } from '../lib/risk';
 import {
-  Card, EmptyState, ErrorState, KpiRow, KpiTile, PageHeader, RiskBadge, RiskScore, Skeleton,
+  Card, EmptyState, ErrorState, KpiRow, KpiTile, PageHeader, RefreshButton, RiskBadge, RiskScore, Skeleton,
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '../ui';
-import RecalcMarketButton from './RecalcMarketButton';
 import { Legend, LevelDonut, ScoreHistogram, StackBar } from './overview/charts';
 
 const LEVELS = [
@@ -38,11 +37,10 @@ export default function Overview() {
   const list = useApi('/customers', { region: market }, market);
   const m = t(`market.${market}`);
   const s = summary.data?.[market];
-  const reload = () => { summary.reload(); care.reload(); list.reload(); };
 
   const header = (
     <PageHeader title={t('overview.title')} description={t('overview.lead', { m })}
-      actions={<RecalcMarketButton onDone={reload} />} />
+      actions={<RefreshButton sources={[summary, care, list]} />} />
   );
 
   if (summary.error && !summary.data) return <>{header}<ErrorState message={summary.error} onRetry={summary.reload} /></>;
@@ -69,7 +67,6 @@ export default function Overview() {
   const contacted = s ? highTotal - s.highOutreach.none : 0;
   const topItems = (care.data?.items || []).filter((x) => (x.outreach?.status || 'none') === 'none').slice(0, 6);
   const scores = (list.data || []).map((c) => scoreOf(c.prediction?.probability_percent)).filter((x) => x !== null);
-  const currency = currencyOf(market);
   const sk = <Skeleton width={60} height={28} />;
 
   return (
@@ -153,10 +150,6 @@ export default function Overview() {
             {s ? (
               <div className="grid gap-3">
                 <Stat label={t('overview.renewed')} value={fmtInt(s.renewed30d, lang)} />
-                <div className="grid grid-cols-2 gap-3">
-                  <Stat label={t('overview.offersIssued')} value={fmtInt(s.offers30d.count, lang)} />
-                  <Stat label={t('overview.offersCost')} value={fmtMoney(s.offers30d.cost, currency, lang)} />
-                </div>
               </div>
             ) : <Skeleton height={14} />}
           </Card>

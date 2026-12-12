@@ -320,11 +320,10 @@ export default function Landing() {
                       ))}
                     </div>
                   ) : (
-                    <div className="mt-auto rounded-xl border border-border bg-surface px-4 py-3.5" role="img" aria-label={t('landing.budgetAria')}>
+                    <div className="mt-auto rounded-xl border border-border bg-surface px-4 py-3.5" role="img" aria-label={t('landing.tipAria')}>
                       <div className="flex items-baseline justify-between gap-3 text-sm" aria-hidden>
-                        <span className="text-muted">{t('landing.budget')}</span><b className="tabular font-semibold">{t('landing.budgetValue')}</b>
+                        <span className="text-muted">{t('landing.tipLabel')}</span><b className="font-semibold">{t('landing.tipValue')}</b>
                       </div>
-                      <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-surface-3" aria-hidden><div className="h-full w-[37.5%] rounded-full bg-primary" /></div>
                     </div>
                   )}
                 </m.article>

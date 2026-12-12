@@ -18,7 +18,7 @@ Có ba tiến trình. Chạy mỗi cái ở chế độ nền (Bash `run_in_back
 1. Kiểm tra cổng nào đang bận trước khi chạy, vì có thể còn tiến trình từ phiên trước:
    `netstat -ano | findstr ":5000 :3001 :5173"`.
    Nếu cổng đang được dùng và trả lời bình thường thì dùng lại, không chạy thêm bản thứ hai.
-2. Chạy Flask trước. Không có Flask thì app vẫn mở được, nhưng "Cập nhật đánh giá", nhập CSV và thêm hội viên sẽ báo lỗi không kết nối được AI.
+2. Chạy Flask trước. Không có Flask thì app vẫn mở được, nhưng dự báo, nhập CSV và thêm hội viên sẽ báo lỗi không kết nối được AI.
 3. Chạy Node. Thấy dòng "Server Node.js đang chạy tại http://localhost:3001" và kết nối MongoDB thành công là được.
 4. Chạy Vite, rồi mở trình duyệt có sẵn bằng `preview_start` với `url: "http://localhost:5173"`. Không dùng `launch.json`.
 
@@ -33,6 +33,6 @@ Có ba tiến trình. Chạy mỗi cái ở chế độ nền (Bash `run_in_back
 
 ## Lưu ý dữ liệu
 
-Backend nối vào MongoDB Atlas thật. Khi kiểm tra trên giao diện, chỉ xem và lọc. Không bấm lưu, tạo mã ưu đãi, xóa, nhập CSV hay "Cập nhật đánh giá" khi người dùng chưa đồng ý.
+Backend nối vào MongoDB Atlas thật. Khi kiểm tra trên giao diện, chỉ xem và lọc. Không bấm lưu, tạo mã ưu đãi, xóa, nhập CSV hay giao nhân viên phụ trách khi người dùng chưa đồng ý. Không đặt `AUTO_RESCORE=on` khi kiểm tra (mặc định đã tắt): bật lên sẽ chấm lại và ghi vào dữ liệu thật.
 
 Kiểm tra xong thì đặt lại kích thước cửa sổ trình duyệt về desktop nếu đã đổi.

@@ -6,21 +6,21 @@ import { Phone, PhoneMissed, TrendingUp } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { api, errorText } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { matchStaff, STAFF_ALL, STAFF_NONE, useStaff } from '../lib/staff';
 import { usePrefs } from '../lib/prefs';
 import { useApi } from '../lib/useApi';
 import { useUrlState } from '../lib/useUrlState';
 import { levelOf, mainReasonText, OUTREACH, scoreOf } from '../lib/risk';
 import { fmtDateTime, fmtNum, fmtRelative } from '../lib/format';
 import {
-  CallCard, Card, EmptyState, ErrorState, PageHeader, Pagination, ResultChips, SearchBox, Segmented, Select, Skeleton, Tag,
+  CallCard, Card, EmptyState, ErrorState, PageHeader, Pagination, RefreshButton, ResultChips, SearchBox, Segmented, Select, Skeleton, Tag,
 } from '../ui';
-import RecalcMarketButton from './RecalcMarketButton';
 
 const PAGE_SIZE = 25;
 // Đọc từ window.location: URL đã đổi ngay khi ô tìm kiếm vừa ghi (lúc rời ô), còn location của router cập nhật trễ một nhịp
 const currentUrl = () => window.location.pathname + window.location.search;
 // level '' = tự chọn: Nguy cơ cao, hoặc Tất cả nếu chưa có ai Nguy cơ cao
-const DEFAULTS = { level: '', status: 'all', q: '', page: 1 };
+const DEFAULTS = { level: '', status: 'all', q: '', page: 1, staff: STAFF_ALL };
 const normalize = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
 const telOf = (phone) => `tel:${String(phone).replace(/[^\d+]/g, '')}`;
 const isToday = (d) => {
@@ -103,7 +103,10 @@ export default function Outreach() {
   // Toast Hoàn tác đang mở của từng hội viên: ghi kết quả mới thì đóng toast cũ để không hoàn tác nhầm
   const toasts = useRef(new Map());
 
-  const items = useMemo(() => care.data?.items || [], [care.data]);
+  // Quản lý lọc theo nhân viên phụ trách; nhân viên chỉ nhận về hội viên của mình nên không có bộ lọc này
+  const staff = useStaff(isAdmin);
+  const staffFilter = isAdmin ? get('staff') : STAFF_ALL;
+  const items = useMemo(() => (care.data?.items || []).filter((x) => matchStaff(staffFilter, x.assignedTo)), [care.data, staffFilter]);
   const counts = useMemo(() => ({
     all: items.length,
     high: items.filter((x) => x.risk_level === 'Cao').length,
@@ -183,7 +186,7 @@ export default function Outreach() {
     <div className="flex flex-col gap-5">
       <PageHeader className="mb-1" title={t('nav.outreach')}
         description={assessedAt ? `${t('outreachPage.lead')} ${t('outreachPage.assessedAt', { t: fmtDateTime(assessedAt, lang) })}` : t('outreachPage.lead')}
-        actions={isAdmin && <RecalcMarketButton onDone={care.reload} />} />
+        actions={<RefreshButton sources={[care]} />} />
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-4">
@@ -197,6 +200,13 @@ export default function Outreach() {
               <option value="all">{t('outreach.allStatuses')}</option>
               {OUTREACH.map((s) => <option key={s} value={s}>{t(`outreach.${s}`)}</option>)}
             </Select>
+            {isAdmin && staff.list.length > 0 && (
+              <Select className="w-auto min-w-44" value={staffFilter} onChange={(e) => filterBy('staff')(e.target.value)} aria-label={t('assign.label')}>
+                <option value={STAFF_ALL}>{t('assign.allStaff')}</option>
+                <option value={STAFF_NONE}>{t('assign.none')}</option>
+                {staff.list.map((u) => <option key={u._id} value={u._id}>{u.fullName}</option>)}
+              </Select>
+            )}
             <div className="ml-auto"><SearchBox placeholder={t('outreachPage.search')} value={query} onChange={filterBy('q')} /></div>
           </div>
 

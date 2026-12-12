@@ -2,7 +2,7 @@ import { Suspense, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { m } from 'motion/react';
 import {
-  ChevronsUpDown, Gift, LayoutDashboard, ListChecks, LogOut, Menu, Moon, Settings, Sun, Upload, Users, X,
+  ChevronsUpDown, Gauge, LayoutDashboard, ListChecks, LogOut, Menu, Moon, Settings, Sun, Upload, Users, X,
 } from 'lucide-react';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -18,7 +18,7 @@ import Logo from './Logo';
 const CARE_NAV = [
   { to: '/app/outreach', key: 'nav.outreach', Icon: ListChecks },
   { to: '/app/members', key: 'nav.members', Icon: Users },
-  { to: '/app/offers', key: 'nav.offers', Icon: Gift },
+  { to: '/app/du-bao', key: 'nav.predict', Icon: Gauge },
 ];
 const ADMIN_NAV = [
   { to: '/app/overview', key: 'nav.overview', Icon: LayoutDashboard },
@@ -145,13 +145,18 @@ export default function AppLayout() {
           <div className="ml-auto flex items-center gap-2">
             {/* Cài đặt hiện cả hai thị trường, hồ sơ hội viên theo thị trường của chính hội viên: ở đó nút này không có tác dụng */}
             {showMarket && (
-              <>
-                <span className="hidden text-xs text-subtle md:inline">{t('market.label')}</span>
-                <Segmented size="sm" label={t('market.label')} value={market} onChange={setMarket}
-                  options={[{ value: 'vn', label: t('market.vn') }, { value: 'global', label: t('market.global') }]} />
-              </>
+              <Segmented size="sm" label={t('market.label')} value={market} onChange={setMarket}
+                options={[{ value: 'vn', label: t('market.vn') }, { value: 'global', label: t('market.global') }]} />
             )}
             <ThemeToggle className="size-8" />
+            {/* Người đang đăng nhập và vai trò (góp ý buổi demo 1, B1-11) */}
+            <div className="hidden items-center gap-2 border-l border-border pl-3 md:flex">
+              <Avatar text={initials(user.fullName)} size={28} />
+              <div className="flex flex-col leading-tight">
+                <span className="max-w-40 truncate text-[13px] font-semibold">{user.fullName}</span>
+                <span className="text-[11px] text-subtle">{t(`role.${user.role}`)}</span>
+              </div>
+            </div>
           </div>
         </header>
         <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 lg:px-8 lg:py-8">

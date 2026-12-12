@@ -1,23 +1,22 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { AlertTriangle, ArrowLeft, Gift, Pencil, Phone, RefreshCw, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Pencil, Phone, Trash2 } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { levelSolid, levelText } from '@/lib/levelStyle';
 import { cn } from '@/lib/utils';
 import { api, errorText } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { STAFF_NONE, useStaff } from '../lib/staff';
 import { usePrefs } from '../lib/prefs';
 import { useApi } from '../lib/useApi';
-import { canAffordOffer } from '../lib/offers';
 import { actionsFor, factorText, flagText, levelOf, scoreOf } from '../lib/risk';
-import { fmtDate, fmtDateTime, fmtMoney, fmtNum } from '../lib/format';
+import { fmtDateTime, fmtNum } from '../lib/format';
 import {
-  Button, Card, ConfirmDialog, CopyButton, EmptyState, ErrorState, Field, MoreMenu, OfferCode, OutreachPill, ResultChips, RiskBadge,
-  ScoreTicks, Skeleton, Table, TableBody, TableCell, TableRow, Textarea,
+  Button, Card, ConfirmDialog, EmptyState, ErrorState, Field, MoreMenu, OutreachPill, ResultChips, RiskBadge,
+  ScoreTicks, Select, Skeleton, Table, TableBody, TableCell, TableRow, Textarea,
 } from '../ui';
 import MemberForm from './MemberForm';
-import OfferDialog from './OfferDialog';
 import ScoreTrend from './member/ScoreTrend';
 
 /** Nhãn nhỏ đầu mỗi phần trong thẻ */
@@ -254,25 +253,34 @@ function CareLog({ c }) {
   );
 }
 
-function Offers({ c, blockText }) {
-  const { t, lang } = usePrefs();
-  const offers = c.offers || [];
+/** Nhân viên phụ trách (chỉ quản lý thấy và đổi được). Đổi là ghi ngay, có thông báo. */
+function AssignCard({ c, onChange }) {
+  const { t } = usePrefs();
+  const staff = useStaff(true);
+  const [saving, setSaving] = useState(false);
+  const value = c.assignedTo ? String(c.assignedTo) : STAFF_NONE;
+  const change = async (e) => {
+    const staffId = e.target.value === STAFF_NONE ? null : e.target.value;
+    setSaving(true);
+    try {
+      await api.patch('/customers/assign', { ids: [c._id], staffId });
+      onChange((d) => ({ ...d, assignedTo: staffId }));
+      toast.success(t('assign.saved'));
+    } catch (err) {
+      if (!err.sessionExpired) toast.error(errorText(err, t));
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
-    <Card title={t('member.offers')}>
-      {blockText && <p className="mb-3 text-xs text-muted">{blockText}</p>}
-      {offers.length === 0 ? <p className="text-sm text-muted">{t('member.offersEmpty')}</p> : (
-        <div className="flex flex-col divide-y divide-border">
-          {offers.map((o) => (
-            <div key={o.code} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
-              <div className="flex items-center justify-between gap-3">
-                <OfferCode code={o.code} />
-                <span className="tabular text-[13px] text-muted">-{o.discount_percent}% · {fmtMoney(o.discount_amount, o.currency, lang)}</span>
-              </div>
-              <div className="text-xs text-subtle">{fmtDate(o.createdAt, lang)} · {t('member.expires', { d: fmtDate(o.expires_at, lang) })}{o.sent_by ? ` · ${o.sent_by}` : ''}</div>
-              {o.message && <div><CopyButton value={o.message} label={t('member.copyMessage')} /></div>}
-            </div>
-          ))}
-        </div>
+    <Card title={t('assign.label')}>
+      {staff.loaded && staff.list.length === 0 ? <p className="text-[13px] text-muted">{t('assign.noStaff')}</p> : (
+        <Select value={value} onChange={change} disabled={saving || !staff.loaded} aria-label={t('assign.label')}>
+          <option value={STAFF_NONE}>{t('assign.none')}</option>
+          {staff.list.map((u) => <option key={u._id} value={u._id}>{u.fullName}</option>)}
+          {/* Tài khoản đã bị xóa nhưng hồ sơ còn ghi: vẫn hiện để không chọn nhầm */}
+          {c.assignedTo && staff.loaded && !staff.nameOf(c.assignedTo) && <option value={value}>—</option>}
+        </Select>
       )}
     </Card>
   );
@@ -289,12 +297,9 @@ export default function MemberDetail() {
   const fromKey = String(location.state?.fromKey || '');
   const fromLabel = fromKey.startsWith('nav.') ? t(fromKey) : t('member.back');
   const detail = useApi(`/customers/${id}`, undefined, id);
-  // Nhân viên chỉ tạo mã trong hạn mức tháng: biết trước để khóa nút, không bắt mở hộp thoại mới thấy
-  const allowance = useApi(isAdmin || !detail.data ? null : '/offers/allowance', { region: detail.data?.region || 'vn' }, detail.data?.region);
   // Mở từ nút "Thêm số" ở Danh sách ưu tiên: mở luôn hộp sửa thông tin, con trỏ ở ô Số điện thoại
   // ('' = đóng, 'details' = mở bằng nút Sửa thông tin, 'phone' = mở từ Thêm số)
   const [editing, setEditing] = useState(() => (location.state?.edit ? 'phone' : ''));
-  const [offering, setOffering] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState('');
   const c = detail.data;
@@ -304,19 +309,6 @@ export default function MemberDetail() {
     if (location.state?.edit) navigate(location.pathname, { replace: true, state: { ...location.state, edit: false } });
   };
 
-  const recalc = async () => {
-    if (busy) return;
-    setBusy('recalc');
-    try {
-      const res = await api.post(`/customers/${id}/rescore`);
-      detail.setData(res.data.customer);
-      toast.success(t('member.recalcDone'));
-    } catch (err) {
-      if (!err.sessionExpired) toast.error(errorText(err, t));
-    } finally {
-      setBusy('');
-    }
-  };
 
   const remove = async () => {
     setBusy('delete');
@@ -340,15 +332,6 @@ export default function MemberDetail() {
   if (!c) return <>{back}<div className="flex flex-col gap-4"><Skeleton width={240} height={28} /><Skeleton height={220} className="rounded-xl" /></div></>;
 
   const level = levelOf(c.prediction?.risk_level);
-  const canOffer = level === 'high' || level === 'watch';
-  const al = allowance.data;
-  let offerBlock = '';
-  if (!canOffer) offerBlock = t('offers.staffCannot');
-  else if (!isAdmin && al && al.budget <= 0) offerBlock = t('offers.allowanceNoneStaff');
-  // Còn hạn mức nhưng không đủ cho mã rẻ nhất của gói hội viên này
-  else if (!isAdmin && al && !canAffordOffer(al, c.region || 'vn', c.Contract_period)) offerBlock = t('offers.allowanceUsedUp');
-  // Nhân viên: khóa nút trong lúc chưa biết hạn mức (không có lời giải thích vì chưa có gì để nói)
-  const offerLoading = !isAdmin && canOffer && !al && !allowance.error;
 
   const meta = [
     c.actualPhoneNumber || t('common.noPhone'),
@@ -370,21 +353,16 @@ export default function MemberDetail() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="ghost" icon={Pencil} onClick={() => setEditing('details')}>{t('member.editInfo')}</Button>
-          {/* Nút bị khóa không nhận rê chuột, nên đặt lời giải thích trên lớp bọc ngoài */}
-          <span title={offerBlock || undefined}>
-            <Button icon={Gift} onClick={() => setOffering(true)} disabled={Boolean(offerBlock) || offerLoading}>
-              {t('member.createOffer')}
-            </Button>
-          </span>
           {c.actualPhoneNumber && (
             <a className={buttonVariants({ variant: 'primary' })} href={`tel:${String(c.actualPhoneNumber).replace(/[^\d+]/g, '')}`}>
               <Phone size={15} aria-hidden />{t('member.callPhone', { p: c.actualPhoneNumber })}
             </a>
           )}
-          <MoreMenu label={t('common.more')} items={[
-            { label: busy === 'recalc' ? t('common.loading') : t('member.recalc'), icon: RefreshCw, onClick: recalc },
-            ...(isAdmin ? [{ label: t('common.delete'), icon: Trash2, danger: true, onClick: () => setDeleting(true) }] : []),
-          ]} />
+          {isAdmin && (
+            <MoreMenu label={t('common.more')} items={[
+              { label: t('common.delete'), icon: Trash2, danger: true, onClick: () => setDeleting(true) },
+            ]} />
+          )}
         </div>
       </div>
 
@@ -400,14 +378,13 @@ export default function MemberDetail() {
           <Card title={t('member.history')} padded={false}><History c={c} /></Card>
         </div>
         <div className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-20">
+          {isAdmin && <AssignCard c={c} onChange={detail.setData} />}
           <Care key={c.outreach?.updatedAt || 'none'} c={c} onChange={detail.setData} />
           <CareLog c={c} />
-          <Offers c={c} blockText={!isAdmin && canOffer ? offerBlock : ''} />
         </div>
       </div>
 
       {editing && c && <MemberForm open customer={c} focusPhone={editing === 'phone'} onClose={closeEdit} onSaved={() => detail.reload()} />}
-      {offering && <OfferDialog open customer={c} onClose={() => setOffering(false)} onCreated={() => { detail.reload(); allowance.reload(); }} />}
       <ConfirmDialog open={deleting} onClose={() => setDeleting(false)} onConfirm={remove} loading={busy === 'delete'} danger
         title={t('member.deleteTitle', { name: c.fullName })} description={t('member.deleteText')} confirmLabel={t('common.delete')} />
     </>

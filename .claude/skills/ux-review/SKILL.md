@@ -36,7 +36,7 @@ Với Staff, kiểm tra thêm rằng không thấy và không vào được Tổ
 - Desktop 1440×900 và điện thoại (`resize_window` preset `mobile`). Trên điện thoại, nhân viên vẫn phải đổi được trạng thái chăm sóc và thấy lý do.
 - Tiếng Việt và tiếng Anh (menu người dùng góc dưới thanh bên).
 - Giao diện tối và sáng.
-- Cả hai bộ dữ liệu Việt Nam và Quốc tế (tiền VND / USD).
+- Cả hai thị trường Việt Nam và Mỹ (tiền VND / USD), mỗi thị trường thử với cả tiếng Việt và tiếng Anh.
 
 Xong thì đặt lại cửa sổ về preset `desktop`.
 

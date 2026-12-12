@@ -7,12 +7,11 @@ import {
 } from 'lucide-react';
 import { api, errorText } from '../lib/api';
 import { usePrefs } from '../lib/prefs';
-import { DICTIONARY } from '../lib/copy';
 import { fmtInt, fmtPct } from '../lib/format';
-import { downloadTrialTemplate, exportTrialCsv, predictedChurn, toTrialRow, useTrial } from '../lib/trial';
+import { downloadTrialTemplate, exportTrialXlsx, predictedChurn, toTrialRow, useTrial } from '../lib/trial';
 import { cn } from '../lib/utils';
 import {
-  Button, Card, ConfirmDialog, KpiRow, KpiTile, PageHeader, RiskBadge, RiskScore, Segmented,
+  Button, Card, ConfirmDialog, Dialog, KpiRow, KpiTile, PageHeader, RiskBadge, RiskScore, Segmented,
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '../ui';
 import PublicHeader from '../layout/PublicHeader';
@@ -25,8 +24,9 @@ const H2 = 'text-2xl font-bold tracking-tight';
 
 /**
  * MÀN BẮT ĐẦU — TRANG CHỦ CÔNG KHAI (/), KHÔNG CẦN ĐĂNG NHẬP.
- * Nhập tay (trang /nhap-thu-cong) hoặc tải file CSV để chấm điểm nguy cơ, rồi xuất kết quả ra CSV.
+ * Dự báo một hội viên (trang /du-bao) hoặc dự báo từ file CSV, rồi xuất kết quả ra file Excel.
  * File CSV: 7 cột của mô hình + Member_ID, Full_name, Churn. Có cột Churn thì so sánh với kết quả thực tế.
+ * Chọn file xong có bước Kiểm tra file: báo số dòng hợp lệ / lỗi và lý do, chỉ dòng hợp lệ được đưa vào bảng.
  * Chỉ gọi /api/predict (không lưu gì vào cơ sở dữ liệu). Kết quả dùng chung qua lib/trial.jsx, tách theo thị trường.
  * Thị trường chọn ngay trong khung nhập dữ liệu (không đặt trên thanh trên cùng). File CSV có tiêu đề tiếng Việt
  * được tự nhận là thị trường Việt Nam.
@@ -111,11 +111,11 @@ function Results({ rows, onExport, onClear }) {
 
   return (
     <section className="flex scroll-mt-24 flex-col gap-5" id="ket-qua" aria-labelledby="start-results-title">
-      <PageHeader title={<span id="start-results-title">{t('start.resultsTitle')}</span>} description={t('start.resultsNote')}
+      <PageHeader title={<span id="start-results-title">{t('start.resultsTitle', { n: fmtInt(rows.length, lang) })}</span>} description={t('start.resultsNote')}
         actions={(
           <>
             <Button variant="ghost" onClick={onClear}>{t('start.clear')}</Button>
-            <Button variant="primary" icon={Download} onClick={onExport}>{t('common.export')}</Button>
+            <Button variant="primary" icon={Download} onClick={onExport}>{t('start.exportXlsx')}</Button>
           </>
         )} />
 
@@ -184,9 +184,61 @@ function Results({ rows, onExport, onClear }) {
   );
 }
 
+/* ------------------------------ Kiểm tra file trước khi dự báo ------------------------------ */
+const CHECK_SHOW_ERRORS = 20;
+
+function CsvCheckDialog({ check, onRun, onOther, onClose }) {
+  const { t, lang } = usePrefs();
+  if (!check) return null;
+  const bad = check.results.filter((r) => r.ok === false);
+  const n = check.results.length;
+  const ok = n - bad.length;
+  const num = (x) => fmtInt(x, lang);
+  return (
+    <Dialog open onClose={onClose} width={620} title={t('csvCheck.title')} description={t('csvCheck.file', { name: check.name })}
+      footer={(
+        <>
+          <Button onClick={onOther}>{t('csvCheck.other')}</Button>
+          {ok > 0 && <Button variant="primary" onClick={onRun} data-initial-focus>{t('csvCheck.run', { n: num(ok) })}</Button>}
+        </>
+      )}>
+      <p className="text-sm">
+        {bad.length ? t('csvCheck.summary', { n: num(n), ok: num(ok), bad: num(bad.length) }) : t('csvCheck.allOk', { n: num(n) })}
+      </p>
+      {bad.length > 0 && (
+        <>
+          <p className="mt-1 text-[13px] text-muted">{ok > 0 ? t('csvCheck.badNote') : t('csvCheck.noneOk')}</p>
+          <h3 className="mt-4 text-[13px] font-semibold">{t('csvCheck.errorsTitle')}</h3>
+          <div className="mt-2 max-h-72 overflow-y-auto rounded-lg border border-border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-16 text-right">{t('csvCheck.colLine')}</TableHead>
+                  <TableHead>{t('csvCheck.colName')}</TableHead>
+                  <TableHead>{t('csvCheck.colReason')}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {bad.slice(0, CHECK_SHOW_ERRORS).map((r) => (
+                  <TableRow key={r.line}>
+                    <TableCell className="tabular text-right text-subtle">{r.line}</TableCell>
+                    <TableCell className="whitespace-nowrap">{r.fullName || t('start.noName')}</TableCell>
+                    <TableCell className="text-high-text">{(r.errors || []).join(' ') || t('common.loadError')}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          {bad.length > CHECK_SHOW_ERRORS && <p className="mt-2 text-xs text-muted">{t('csvCheck.more', { n: num(bad.length - CHECK_SHOW_ERRORS) })}</p>}
+        </>
+      )}
+    </Dialog>
+  );
+}
+
 /* ------------------------------ Trang ------------------------------ */
 export default function Start() {
-  // Việt Nam <-> tiếng Việt, Quốc tế <-> tiếng Anh: đổi một bên thì bên kia đổi theo (lib/prefs.jsx)
+  // Ngôn ngữ và thị trường độc lập (lib/prefs.jsx)
   const { t, market, setMarket, lang } = usePrefs();
   const { byMarket, add, clear, nextKey } = useTrial();
   const navigate = useNavigate();
@@ -194,12 +246,13 @@ export default function Start() {
 
   const [csvBusy, setCsvBusy] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [check, setCheck] = useState(null);   // { name, region, results } chờ người dùng xem rồi bấm Dự báo
   const fileRef = useRef(null);
   const rows = byMarket[market];
 
   const showResults = () => requestAnimationFrame(() => document.getElementById('ket-qua')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
 
-  // Từ trang Nhập liệu thủ công bấm "Xem bảng kết quả" (/#ket-qua): cuộn xuống bảng
+  // Từ trang Dự báo một hội viên bấm "Xem bảng kết quả" (/#ket-qua): cuộn xuống bảng
   useEffect(() => {
     if (location.hash === '#ket-qua') showResults();
   }, [location.hash]);
@@ -216,7 +269,7 @@ export default function Start() {
       if (market !== 'vn' && VN_HEADER_HINT.test(await f.slice(0, 2000).text())) {
         region = 'vn';
         setMarket('vn');
-        toast(DICTIONARY.vi.start.vnDetected, { id: 'vn-detected' });   // trang chuyển sang tiếng Việt cùng lúc
+        toast(t('start.vnDetected'), { id: 'vn-detected' });
       }
     } catch { /* không đọc được phần đầu file: giữ thị trường đang chọn */ }
     const form = new FormData();
@@ -226,10 +279,7 @@ export default function Start() {
     setCsvBusy(true);
     try {
       const res = await api.post('/predict/csv', form);
-      const list = (res.data.results || []).map((r) => toTrialRow(nextKey(), r));
-      add(region, list);
-      toast.success(t('start.doneCsv', { n: list.length }));
-      showResults();
+      setCheck({ name: f.name, region, results: res.data.results || [] });
     } catch (err) {
       toast.error(errorText(err, t));
     } finally {
@@ -237,11 +287,21 @@ export default function Start() {
     }
   };
 
+  // Chỉ đưa dòng hợp lệ vào bảng kết quả
+  const runCheck = () => {
+    const list = check.results.filter((r) => r.ok !== false).map((r) => toTrialRow(nextKey(), r));
+    add(check.region, list);
+    setCheck(null);
+    toast.success(t('start.doneCsv', { n: list.length }));
+    showResults();
+  };
+  const chooseOther = () => { setCheck(null); fileRef.current?.click(); };
+
   const action = 'group flex min-w-0 items-center gap-3.5 rounded-xl border px-4 py-4 text-left transition-[background-color,border-color,transform] active:scale-[0.99] disabled:cursor-wait disabled:opacity-70';
 
   return (
     <div className="min-h-screen bg-background">
-      <PublicHeader links={[{ to: '/nhap-thu-cong', label: t('start.manual') }, { to: '/gioi-thieu', label: t('start.navAbout') }]} />
+      <PublicHeader links={[{ to: '/du-bao', label: t('start.manual') }, { to: '/gioi-thieu', label: t('start.navAbout') }]} />
 
       <main className="mx-auto flex max-w-6xl flex-col gap-16 px-6 pb-24 pt-12">
         <section className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_400px]" aria-labelledby="start-title">
@@ -264,13 +324,12 @@ export default function Start() {
 
             {/* Khung nhập dữ liệu: chọn thị trường rồi chọn cách nhập */}
             <m.div {...rise(3)} className="mt-8 overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
-                <span className="text-[13px] font-semibold text-muted">{t('start.marketLabel')}</span>
-                <Segmented size="sm" label={t('start.marketLabel')} value={market} onChange={setMarket}
+              <div className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-3.5">
+                <Segmented size="sm" label={t('market.label')} value={market} onChange={setMarket}
                   options={[{ value: 'vn', label: t('market.vn') }, { value: 'global', label: t('market.global') }]} />
               </div>
               <div className="grid gap-3 p-4 sm:grid-cols-2">
-                <button type="button" className={cn(action, 'border-primary bg-primary text-primary-foreground hover:bg-primary-hover')} onClick={() => navigate('/nhap-thu-cong')}>
+                <button type="button" className={cn(action, 'border-primary bg-primary text-primary-foreground hover:bg-primary-hover')} onClick={() => navigate('/du-bao')}>
                   <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary-foreground text-primary"><PenLine size={18} aria-hidden /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold">{t('start.manual')}</span>
@@ -346,12 +405,13 @@ export default function Start() {
           </section>
         )}
 
-        {rows.length > 0 && <Results rows={rows} onExport={() => exportTrialCsv(rows, market, t)} onClear={() => setConfirmClear(true)} />}
+        {rows.length > 0 && <Results rows={rows} onExport={() => exportTrialXlsx(rows, market, t)} onClear={() => setConfirmClear(true)} />}
       </main>
 
       <ConfirmDialog open={confirmClear} onClose={() => setConfirmClear(false)} danger
         title={t('start.clearTitle')} description={t('start.clearText')} confirmLabel={t('start.clear')}
         onConfirm={() => { clear(market); setConfirmClear(false); }} />
+      <CsvCheckDialog check={check} onRun={runCheck} onOther={chooseOther} onClose={() => setCheck(null)} />
     </div>
   );
 }

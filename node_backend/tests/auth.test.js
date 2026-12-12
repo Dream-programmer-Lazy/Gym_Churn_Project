@@ -7,7 +7,6 @@ const assert = require('node:assert/strict');
 const bcrypt = require('bcryptjs');
 const { startServer, tokenFor, query, stub, call } = require('./helpers');
 const User = require('../models/User');
-const Setting = require('../models/Setting');
 const loginLimit = require('../middleware/loginLimit');
 
 let srv;
@@ -69,12 +68,13 @@ test('UT-AUTH-06: Vai trò ngoài Admin/Staff (ví dụ hội viên) -> 403', as
 test('UT-AUTH-07: Staff gọi API chỉ dành cho Admin -> 403 (cài đặt, tạo tài khoản, cập nhật đánh giá, xóa)', async () => {
     const staff = tokenFor('Staff');
     const cases = [
-        ['PUT', '/api/settings', { region: 'vn', staffMonthlyBudget: 1 }],
+        ['GET', '/api/settings/model-versions'],
+        ['GET', '/api/customers/summary'],
+        ['PATCH', '/api/customers/assign', { ids: ['64b000000000000000000009'], staffId: null }],
         ['POST', '/api/auth/register', { username: 'x', password: '123456', fullName: 'X' }],
         ['GET', '/api/auth/users'],
         ['POST', '/api/customers/rescore', { region: 'vn' }],
         ['DELETE', '/api/customers/64b000000000000000000009'],
-        ['POST', '/api/offers/send', { region: 'vn' }],
     ];
     for (const [method, path, body] of cases) {
         const r = await call(srv.url, method, path, { token: staff, body });
@@ -96,26 +96,8 @@ test('UT-AUTH-09: Admin không tự xóa tài khoản đang đăng nhập -> 400
     assert.equal(r.status, 400);
 });
 
-test('UT-SET-01: Hạn mức tháng âm hoặc không phải số -> 400; hợp lệ -> làm tròn và lưu', async () => {
-    const admin = tokenFor('Admin');
-    const neg = await call(srv.url, 'PUT', '/api/settings', { token: admin, body: { region: 'vn', staffMonthlyBudget: -5 } });
-    const text = await call(srv.url, 'PUT', '/api/settings', { token: admin, body: { region: 'vn', staffMonthlyBudget: 'abc' } });
-    assert.equal(neg.status, 400);
-    assert.equal(text.status, 400);
-
-    let saved;
-    restores.push(stub(Setting, 'findOneAndUpdate', (filter, update) => {
-        saved = { filter, update };
-        return query({ region: filter.region, staffMonthlyBudget: update.$set.staffMonthlyBudget, updatedBy: update.$set.updatedBy });
-    }));
-    const ok = await call(srv.url, 'PUT', '/api/settings', { token: admin, body: { region: 'vn', staffMonthlyBudget: 1500000.6 } });
-    assert.equal(ok.status, 200);
-    assert.equal(saved.update.$set.staffMonthlyBudget, 1500001);
-    assert.equal(ok.body.setting.currency, 'VND');
-});
-
 test('UT-SEC-01: Thị trường lạ trong tham số -> 400, không truy vấn', async () => {
-    const r = await call(srv.url, 'GET', '/api/settings?region=jp', { token: tokenFor('Staff') });
+    const r = await call(srv.url, 'GET', '/api/customers/care?region=jp', { token: tokenFor('Staff') });
     assert.equal(r.status, 400);
 });
 

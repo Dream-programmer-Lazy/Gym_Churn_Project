@@ -2,9 +2,10 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { levelOf, scoreOf } from './risk';
 import { downloadCsv } from './member';
+import { downloadXlsx } from './xlsx';
 
 /**
- * DÙNG THỬ CÔNG KHAI (trang chủ / và trang Nhập liệu thủ công /nhap-thu-cong), không cần đăng nhập.
+ * DỰ BÁO CÔNG KHAI (trang chủ / và trang Dự báo một hội viên /du-bao), không cần đăng nhập.
  * Kết quả đánh giá chỉ nằm trong bộ nhớ trang (mất khi tải lại), tách theo thị trường, dùng chung cho hai trang.
  * File CSV dùng đúng 7 cột của mô hình + Member_ID, Full_name, Churn (giống file dữ liệu của phòng tập),
  * tiêu đề và dấu thập phân theo thị trường (xem TRIAL_HEADER).
@@ -15,7 +16,7 @@ export const TRIAL_FEATURES = ['Contract_period', 'Group_visits', 'Age', 'Month_
 
 /**
  * Định dạng file theo thị trường (giống file thật của phòng tập):
- * - Quốc tế: tiêu đề là tên cột gốc, số thập phân dấu chấm (0.955).
+ * - Mỹ (global): tiêu đề là tên cột gốc, số thập phân dấu chấm (0.955).
  * - Việt Nam: tiêu đề tiếng Việt, số thập phân dấu phẩy ("0,955", tự đặt trong ngoặc kép).
  * Backend nhận cả hai kiểu tiêu đề (node_backend/utils/ai.js HEADER_ALIASES).
  */
@@ -63,14 +64,44 @@ export const toTrialRow = (key, src) => ({
   error: (src.errors || []).join(' '),
 });
 
-export const exportTrialCsv = (rows, market, t) => {
-  const header = [...TRIAL_HEADER[market], `${t('level.score')} (%)`, t('level.title'), t('start.colPredicted'),
-    t('start.colWhy'), t('importPage.colError')];
-  const data = rows.map((r) => [
-    ...TRIAL_FEATURES.map((c) => fileNum(r.input[c] ?? '', market)), r.memberId, r.fullName, r.actual ?? '',
-    r.ok ? r.score : '', r.ok ? t(`level.${r.level}`) : '', predictedChurn(r) ?? '', r.reasons.join('; '), r.error,
+/**
+ * XUẤT KẾT QUẢ RA FILE EXCEL (.xlsx), dễ đọc cho người không chuyên (góp ý buổi demo 3, B3-17):
+ * tiêu đề cột theo ngôn ngữ đang dùng, kết luận bằng chữ, khả năng rời bỏ là số %, có cột rõ ràng và căn chỉnh.
+ * File này để đọc, không dùng để nhập lại (muốn nhập lại thì dùng file mẫu CSV).
+ */
+export const exportTrialXlsx = (rows, market, t) => {
+  const hasActual = rows.some((r) => r.actual !== null);
+  const hasError = rows.some((r) => !r.ok);
+  const columns = [
+    { header: t('exportFile.no'), width: 6 },
+    { header: t('exportFile.memberId'), width: 14 },
+    { header: t('exportFile.fullName'), width: 24 },
+    { header: `${t('exportFile.score')} (%)`, width: 14 },
+    { header: t('exportFile.verdict'), width: 24 },
+    { header: t('exportFile.level'), width: 16 },
+    ...(hasActual ? [{ header: t('exportFile.actual'), width: 14 }] : []),
+    { header: t('exportFile.reasons'), width: 60, type: 'wrap' },
+    ...TRIAL_FEATURES.map((f) => ({ header: t(`wizard.f.${f}`), width: 20, type: 'number' })),
+    ...(hasError ? [{ header: t('exportFile.note'), width: 50, type: 'wrap' }] : []),
+  ];
+  const data = rows.map((r, i) => [
+    i + 1,
+    r.memberId,
+    r.fullName,
+    r.ok ? r.score : '',
+    r.ok ? t(`level.verdict.${r.level}`) : '',
+    r.ok ? t(`level.${r.level}`) : '',
+    ...(hasActual ? [r.actual === null ? '' : t(r.actual ? 'start.actualLeft' : 'start.actualStayed')] : []),
+    r.reasons.join('\n'),
+    ...TRIAL_FEATURES.map((f) => {
+      const v = r.input[f];
+      if (f === 'Group_visits' && (v === 0 || v === 1)) return t(v ? 'field.groupYes' : 'field.groupNo');
+      return typeof v === 'number' ? v : (v ?? '');
+    }),
+    ...(hasError ? [r.error] : []),
   ]);
-  downloadCsv(`power-gym-ket-qua-${market}-${new Date().toISOString().slice(0, 10)}.csv`, header, data);
+  downloadXlsx(`power-gym-ket-qua-du-bao-${market}-${new Date().toISOString().slice(0, 10)}.xlsx`,
+    { sheetName: t('exportFile.sheet'), columns, rows: data });
 };
 
 const TrialContext = createContext(null);

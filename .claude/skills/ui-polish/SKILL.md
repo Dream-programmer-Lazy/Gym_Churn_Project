@@ -8,7 +8,7 @@ description: Làm UI/UX của Power Gym.AI tự nhiên hơn, giống app do ngư
 Người dùng là quản lý và nhân viên phòng tập, đọc app giữa hai cuộc gọi. Mỗi câu chữ và mỗi phản hồi phải giúp họ làm việc tiếp theo nhanh hơn.
 
 Skill này bổ sung cho `CLAUDE.md`, không thay thế:
-- Bảng thuật ngữ cố định vẫn giữ nguyên (Nguy cơ cao, Cần lưu ý, Ổn định, Danh sách ưu tiên chăm sóc, Cập nhật đánh giá, Ưu đãi giữ chân…).
+- Bảng thuật ngữ cố định vẫn giữ nguyên (Nguy cơ cao, Cần lưu ý, Ổn định, Danh sách ưu tiên chăm sóc, Khả năng rời bỏ, Dự báo, Ưu đãi giữ chân…).
 - Mọi chữ vẫn nằm trong `src/lib/copy.js`, đủ cả `vi` và `en`, gọi qua `t(key, vars)`.
 
 ## 1. Giọng văn
@@ -32,7 +32,7 @@ Skill này bổ sung cho `CLAUDE.md`, không thay thế:
 - **Cập nhật ngay**: lưu xong thì dòng, huy hiệu, bộ đếm đổi ngay trên màn hình. Không bắt người dùng tải lại trang.
 - **Hoàn tác thay cho hỏi lại**:
   - Thao tác đảo ngược được (đổi trạng thái chăm sóc, đổi bộ lọc, ẩn một dòng) thì làm luôn, rồi hiện toast có nút **Hoàn tác** trong khoảng 5 giây.
-  - Chỉ dùng `ConfirmDialog` cho thao tác không đảo ngược được: Xóa hội viên, xóa tài khoản, tạo mã ưu đãi theo đợt (tốn tiền), Cập nhật đánh giá toàn bộ.
+  - Chỉ dùng `ConfirmDialog` cho thao tác không đảo ngược được: Xóa hội viên, xóa tài khoản, tạo mã ưu đãi theo đợt (tốn tiền).
 - **Trạng thái chờ nằm trên nút**: dùng `loading` của `Button`. Không khóa cả trang, không phủ lớp mờ. Các phần khác vẫn bấm được.
 - **Toast nói kết quả cụ thể**:
   - Viết "Đã ghi: đã gọi Mai Thu Lan", không viết "Thành công" hay "Đã cập nhật".
@@ -76,7 +76,7 @@ Skill này bổ sung cho `CLAUDE.md`, không thay thế:
 | `outreachPage.contractEnds` | Hết hạn tháng này | Sắp hết gói, trong tháng này | Plan ends this month |
 | `offers.staffCannot` | Chỉ tạo ưu đãi cho hội viên Nguy cơ cao hoặc Cần lưu ý. | {name} đang Ổn định nên chưa cần ưu đãi giữ chân. | {name} is Healthy, so no Retention Offer is needed yet. |
 
-Ngoài copy.js, lý do cũ lưu trong DB như "Tập ít buổi" cũng thuộc diện cần thay. Câu đúng giọng đã có sẵn trong `factor.*`, ví dụ "Tần suất tập giảm còn {c} buổi/tuần, trước đây trung bình {t} buổi". Cách thay là chạy Cập nhật đánh giá (cần hỏi người dùng trước), không sửa chữ.
+Ngoài copy.js, lý do cũ lưu trong DB như "Tập ít buổi" cũng thuộc diện cần thay. Câu đúng giọng đã có sẵn trong `factor.*`, ví dụ "Tần suất tập giảm còn {c} buổi/tuần, trước đây trung bình {t} buổi". Lý do được viết lại khi hệ thống tự chấm lại theo phiên bản đánh giá mới (`node_backend/utils/rescore.js`, cần hỏi người dùng trước khi để nó chạy trên dữ liệu thật), không sửa chữ.
 
 ## Tự soát trước khi báo xong một màn hình
 

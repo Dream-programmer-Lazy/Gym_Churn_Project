@@ -21,7 +21,6 @@ const Overview = lazy(() => import('./pages/Overview'));
 const Outreach = lazy(() => import('./pages/Outreach'));
 const Members = lazy(() => import('./pages/Members'));
 const MemberDetail = lazy(() => import('./pages/MemberDetail'));
-const Offers = lazy(() => import('./pages/Offers'));
 const ImportData = lazy(() => import('./pages/ImportData'));
 const SettingsPage = lazy(() => import('./pages/Settings'));
 const loadMotion = () => import('./lib/motionFeatures').then((r) => r.default);
@@ -67,7 +66,8 @@ export default function App() {
           <Suspense fallback={<PageLoader full />}>
             <Routes>
               <Route path="/" element={<Start />} />
-              <Route path="/nhap-thu-cong" element={<TryForm />} />
+              <Route path="/du-bao" element={<TryForm />} />
+              <Route path="/nhap-thu-cong" element={<Navigate to="/du-bao" replace />} />
               <Route path="/gioi-thieu" element={<Landing />} />
               <Route path="/login" element={<Login />} />
               <Route path="/app" element={<RequireAuth><AppLayout /></RequireAuth>}>
@@ -75,7 +75,9 @@ export default function App() {
                 <Route path="outreach" element={<Outreach />} />
                 <Route path="members" element={<Members />} />
                 <Route path="members/:id" element={<MemberDetail />} />
-                <Route path="offers" element={<Offers />} />
+                {/* Trang Ưu đãi đã bỏ (B1-07 cách 1): link cũ về Danh sách ưu tiên chăm sóc */}
+                <Route path="offers" element={<Navigate to="/app/outreach" replace />} />
+                <Route path="du-bao" element={<TryForm inApp />} />
                 <Route path="overview" element={<RequireAdmin><Overview /></RequireAdmin>} />
                 <Route path="import" element={<RequireAdmin><ImportData /></RequireAdmin>} />
                 <Route path="settings" element={<RequireAdmin><SettingsPage /></RequireAdmin>} />

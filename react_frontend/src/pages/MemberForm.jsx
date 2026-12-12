@@ -8,12 +8,13 @@ import { Button, Drawer, ErrorState, Field, Input, Segmented } from '../ui';
 /**
  * Ngăn kéo thêm / sửa hội viên. Lưu xong backend đánh giá lại nguy cơ ngay.
  * customer: hồ sơ cần sửa (bỏ trống = thêm mới). onSaved(customer) được gọi sau khi lưu.
+ * initial: giá trị điền sẵn khi thêm mới (ví dụ từ màn Dự báo trong app: "Lưu thành hội viên").
  */
-export default function MemberForm({ open, onClose, customer, onSaved, focusPhone = false }) {
+export default function MemberForm({ open, onClose, customer, initial, onSaved, focusPhone = false }) {
   const { t, market: currentMarket } = usePrefs();
   const market = customer?.region || currentMarket;
   const isEdit = !!customer;
-  const [values, setValues] = useState(() => (customer ? toFormValues(customer) : emptyValues()));
+  const [values, setValues] = useState(() => (customer ? toFormValues(customer) : { ...emptyValues(), ...(initial || {}) }));
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [saving, setSaving] = useState(false);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, Loader2, Moon, MoreHorizontal, Sun } from 'lucide-react';
+import { Check, Copy, Loader2, Moon, MoreHorizontal, RefreshCw, Sun } from 'lucide-react';
 import { UiButton } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { usePrefs, useT } from '@/lib/prefs';
@@ -14,6 +14,19 @@ export function Button({ variant = 'secondary', size = 'md', icon: Icon, iconRig
       {children && <span>{children}</span>}
       {IconRight && <IconRight size={iconSize} aria-hidden />}
     </UiButton>
+  );
+}
+
+/**
+ * "Cập nhật danh sách hội viên": tải lại danh sách từ máy chủ (không chấm lại, không ghi gì).
+ * Dùng sau khi thêm / xóa / sửa hội viên ở nơi khác (máy khác, nhập file) để thấy ngay thay đổi.
+ * sources: các kết quả useApi của màn hình; nút quay trong lúc đang tải lại.
+ */
+export function RefreshButton({ sources }) {
+  const t = useT();
+  const busy = sources.some((s) => s.loading && s.data);
+  return (
+    <Button icon={RefreshCw} loading={busy} onClick={() => sources.forEach((s) => s.reload())}>{t('common.refreshList')}</Button>
   );
 }
 
@@ -79,14 +92,5 @@ export function CopyButton({ value, label, variant = 'ghost', size = 'sm' }) {
       className={cn(done && 'text-healthy-text')}>
       {done ? t('common.copied') : (label ?? t('common.copy'))}
     </Button>
-  );
-}
-
-export function OfferCode({ code }) {
-  return (
-    <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
-      <span className="font-mono text-[13px] font-medium">{code}</span>
-      <CopyButton value={code} label="" />
-    </span>
   );
 }

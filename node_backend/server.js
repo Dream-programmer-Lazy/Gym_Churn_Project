@@ -10,9 +10,9 @@ const { verifyToken, requireStaff } = require('./middleware/auth');
 const authRoutes = require('./routes/auth');           // Đăng nhập + tài khoản Admin/Staff
 const customerRoutes = require('./routes/customer');   // Hội viên, đánh giá nguy cơ, chăm sóc
 const predictRoutes = require('./routes/predict');     // Chấm điểm dùng thử, không lưu (công khai, có giới hạn tần suất)
-const offerRoutes = require('./routes/offers');        // Ưu đãi giữ chân
-const settingRoutes = require('./routes/settings');    // Cài đặt theo thị trường
+const settingRoutes = require('./routes/settings');    // Cài đặt (phiên bản đánh giá)
 const { wakeFlask } = require('./utils/ai');
+const { maybeAutoRescore } = require('./utils/rescore');
 const { publicLimit } = require('./middleware/publicLimit');
 
 /*
@@ -93,7 +93,6 @@ app.use('/api', async (req, res, next) => {
 // Phần mềm nội bộ: mọi API còn lại (trừ đăng nhập và /api/predict ở trên) yêu cầu tài khoản Admin hoặc Staff
 app.use('/api/auth', authRoutes);
 app.use('/api/customers', verifyToken, requireStaff, customerRoutes);
-app.use('/api/offers', verifyToken, requireStaff, offerRoutes);
 app.use('/api/settings', verifyToken, requireStaff, settingRoutes);
 
 // Lỗi khi đọc body (express.json): trả JSON có thông báo rõ ràng thay vì trang lỗi HTML mặc định của Express
@@ -116,7 +115,8 @@ if (RUN_LOCAL) {
     app.listen(PORT, () => {
         console.log(`🚀 Server Node.js đang chạy ở cổng ${PORT}`);
         console.log(allowedOrigins.length ? `🔒 CORS chỉ cho phép: ${allowedOrigins.join(', ')}` : '🔓 CORS: cho phép mọi nơi (chạy local)');
-        wakeFlask();
+        // Phiên bản đánh giá mới (đã thay file mô hình) -> tự chấm lại hội viên còn mang phiên bản cũ
+        wakeFlask().then(() => connectDb()).then(maybeAutoRescore).catch(() => {});
     });
 }
 
