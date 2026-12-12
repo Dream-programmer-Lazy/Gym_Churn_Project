@@ -46,3 +46,6 @@ node_backend/backup_*.json
 
 # ---------- Vercel CLI: thông tin liên kết project, biến môi trường tải về ----------
 .vercel/
+
+docs/video_demo/nhac/
+docs/video_demo/out/

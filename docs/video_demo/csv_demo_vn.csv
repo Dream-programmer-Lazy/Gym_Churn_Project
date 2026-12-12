@@ -1,0 +1,6 @@
+﻿Thời hạn gói tập đã đăng ký (tháng),"Tham gia lớp tập nhóm (1 = có, 0 = không)",Tuổi của hội viên,Số tháng còn lại của gói tập,Số tháng kể từ lần đăng ký đầu tiên,Số buổi tập trung bình mỗi tuần kể từ khi đăng ký,Số buổi tập trung bình mỗi tuần trong tháng này,Member_ID,Full_name,Churn
+1,0,25,1,2,2,"0,5",DEMO-01,Phạm Quốc Bảo,1
+6,0,33,6,1,"0,955","0,955",DEMO-02,Nguyễn Thu Hà,1
+12,1,27,6,18,"1,977","1,354",DEMO-03,Lê Minh Châu,0
+3,1,30,2,5,"2,5","2,2",DEMO-04,Đỗ Thanh Tùng,0
+1,0,abc,1,3,"1,2","0,4",DEMO-05,Vũ Ngọc Lan,1
